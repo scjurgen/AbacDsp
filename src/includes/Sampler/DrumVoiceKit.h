@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -16,14 +17,16 @@
 #include <vector>
 
 #include "AudioFile/LoadWav.h"
+#include "Numbers/Random.h"
 
 namespace AbacDsp
 {
 
 /**
  * @ingroup sampler
- * @brief Loads a directory of "<code>_<n>.wav" round-robin drum takes off the
- * audio thread and hands out one take per code at a time, cycling round-robin.
+ * @brief Loads a directory of "<code>_<n>.wav" drum takes off the audio
+ * thread and hands out one take per code at a time, chosen at random and
+ * never the same take twice in a row.
  *
  * Unlike GrooveKit, this does not resolve MIDI notes or tags - it is a thin,
  * self-contained loader for callers (e.g. a metronome voicing) that already
@@ -100,8 +103,8 @@ class DrumVoiceKit
         return !m_installedPieces.empty();
     }
 
-    // The next round-robin take for code, or nullptr if code has no loaded
-    // pieces. Audio-thread only: mutates that code's own round-robin cursor.
+    // A random take for code, never the one handed out last for that code, or
+    // nullptr if code has no loaded pieces. Audio-thread only.
     [[nodiscard]] std::shared_ptr<std::vector<float>> nextTake(const std::string_view code) noexcept
     {
         const auto it = m_installedPieces.find(std::string(code));
@@ -110,20 +113,31 @@ class DrumVoiceKit
             return nullptr;
         }
         auto& piece = it->second;
-        const auto take = piece.takes[piece.nextIndex];
-        piece.nextIndex = (piece.nextIndex + 1) % piece.takes.size();
-        return take;
+        piece.lastIndex = pickIndex(piece);
+        return piece.takes[piece.lastIndex];
     }
 
   private:
-    // One code's round-robin takes plus its own playback cursor - audio thread
-    // only, so a plain index (not atomic) is enough.
+    // One code's takes plus the index handed out last - audio thread only, so a
+    // plain index (not atomic) is enough.
     struct Piece
     {
+        static constexpr size_t kNoTake{std::numeric_limits<size_t>::max()};
         std::vector<std::shared_ptr<std::vector<float>>> takes;
-        size_t nextIndex{0};
+        size_t lastIndex{kNoTake};
     };
     using Pieces = std::unordered_map<std::string, Piece>;
+
+    [[nodiscard]] size_t pickIndex(const Piece& piece) noexcept
+    {
+        const size_t count = piece.takes.size();
+        if (piece.lastIndex == Piece::kNoTake || count == 1)
+        {
+            return static_cast<size_t>(m_random.next() % count);
+        }
+        const auto pick = static_cast<size_t>(m_random.next() % (count - 1));
+        return pick >= piece.lastIndex ? pick + 1 : pick;
+    }
 
     struct RoundRobinName
     {
@@ -229,6 +243,7 @@ class DrumVoiceKit
 
     // Audio thread only.
     Pieces m_installedPieces;
+    Random m_random;
 
     // Declared last so it is destroyed first - see ~DrumVoiceKit()'s own doc comment.
     std::jthread m_thread;

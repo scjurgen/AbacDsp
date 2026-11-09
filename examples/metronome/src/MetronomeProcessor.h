@@ -352,7 +352,8 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                               juce::String::fromUTF8("Kick + HH"), juce::String::fromUTF8("HH only"),
                               juce::String::fromUTF8("Kick Snare HH"), juce::String::fromUTF8("Timbal"),
                               juce::String::fromUTF8("Tom"), juce::String::fromUTF8("Wood"),
-                              juce::String::fromUTF8("Sticks"), juce::String::fromUTF8("Shaker offbeat")},
+                              juce::String::fromUTF8("Sticks"), juce::String::fromUTF8("Shaker offbeat"),
+                              juce::String::fromUTF8("Kick 1, HH")},
             0));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID("drumKit", 1), juce::String::fromUTF8("Drum Kit"),

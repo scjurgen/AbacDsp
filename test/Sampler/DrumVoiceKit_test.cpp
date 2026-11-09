@@ -1,6 +1,8 @@
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <gtest/gtest.h>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -98,7 +100,7 @@ TEST(DrumVoiceKitTest, UnknownCodeReturnsNull)
     EXPECT_EQ(kit.nextTake("sd"), nullptr);
 }
 
-TEST(DrumVoiceKitTest, CyclesRoundRobinTakesInOrderThenWraps)
+TEST(DrumVoiceKitTest, NeverRepeatsTheSameTakeTwiceInARow)
 {
     const TempDrumVoiceKitDir dir;
     writeTake(dir, "hh", 1, 0.1f);
@@ -109,10 +111,31 @@ TEST(DrumVoiceKitTest, CyclesRoundRobinTakesInOrderThenWraps)
     kit.requestLoad(dir.dir());
     ASSERT_TRUE(waitUntilReady(kit));
 
-    EXPECT_NEAR((*kit.nextTake("hh"))[0], 0.1f, 1e-4f);
-    EXPECT_NEAR((*kit.nextTake("hh"))[0], 0.2f, 1e-4f);
-    EXPECT_NEAR((*kit.nextTake("hh"))[0], 0.3f, 1e-4f);
-    EXPECT_NEAR((*kit.nextTake("hh"))[0], 0.1f, 1e-4f); // wrapped
+    std::set<int> seen;
+    float previous = -1.f;
+    for (int i = 0; i < 200; ++i)
+    {
+        const float value = (*kit.nextTake("hh"))[0];
+        EXPECT_GT(std::abs(value - previous), 0.05f);
+        previous = value;
+        seen.insert(static_cast<int>(std::lround(value * 10.f)));
+    }
+    EXPECT_EQ(seen.size(), 3u);
+}
+
+TEST(DrumVoiceKitTest, SingleTakeIsReturnedEveryTime)
+{
+    const TempDrumVoiceKitDir dir;
+    writeTake(dir, "bd", 1, 0.5f);
+
+    DrumVoiceKit kit;
+    kit.requestLoad(dir.dir());
+    ASSERT_TRUE(waitUntilReady(kit));
+
+    for (int i = 0; i < 5; ++i)
+    {
+        EXPECT_NEAR((*kit.nextTake("bd"))[0], 0.5f, 1e-4f);
+    }
 }
 
 TEST(DrumVoiceKitTest, MissingDirectoryLeavesKitEmptyNotCrashing)

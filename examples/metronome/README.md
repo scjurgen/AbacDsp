@@ -96,9 +96,13 @@ clean 2-and-4 grouping; which beat opens on A vs. B then also flips from bar to 
 | Wood | Woodblock | Woodblock | Woodblock |
 | Sticks | Sidestick | Sidestick | Sidestick |
 | Shaker offbeat | - | - | Shaker |
+| Kick 1, HH | Closed hihat | Closed hihat | Closed hihat |
 
-Each sample code round-robins through its own take pool on every trigger, so repeated hits
-don't sound mechanically identical. "Wood" and "Sticks" use the same instrument for Beat A
+"Kick 1, HH" plays a kick on the downbeat of every bar and a closed hihat on all other beats
+and subdivisions, regardless of the A/B alternation.
+
+Each sample code picks a random take from its own pool on every trigger, never the same take
+twice in a row, so repeated hits don't sound mechanically identical. "Wood" and "Sticks" use the same instrument for Beat A
 and Beat B, so the alternation idiom has no audible effect for them. "Shaker offbeat" leaves
 the beat itself silent; only the subdivision grid sounds.
 

@@ -347,8 +347,8 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         voicingDrop.addItemList(valueTreeState.getParameter("voicing")->getAllValueStrings(), 1);
         voicingDropAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
             valueTreeState, "voicing", voicingDrop);
-        voicingDrop.setTooltip(juce::String::fromUTF8(
-            "Voicing (Click, Kick, Kick + HH, HH only, Kick Snare HH, Timbal, Tom, Wood, Sticks, Shaker offbeat)"));
+        voicingDrop.setTooltip(juce::String::fromUTF8("Voicing (Click, Kick, Kick + HH, HH only, Kick Snare HH, "
+                                                      "Timbal, Tom, Wood, Sticks, Shaker offbeat, Kick 1, HH)"));
         addAndMakeVisible(drumKitDrop);
         drumKitDrop.addItemList(valueTreeState.getParameter("drumKit")->getAllValueStrings(), 1);
         drumKitDropAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(

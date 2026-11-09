@@ -519,31 +519,34 @@ class MetronomeImpl final : public EffectBase
     static constexpr auto kDrumKitDirNames = std::to_array<std::string_view>({"808", "reggae", "pocket"});
 
     // One drum-kit voicing: which sample code plays on the alternating strong-beat
-    // slots (A = downbeat + even beat count, B = odd beat count - see
-    // m_beatOccurrenceInBar) and on the subdivision grid. An empty code means
-    // silence for that slot; index 0 ("Click") is the original damped-sine click
-    // and is never resolved through the kit at all (see isVoicingClick()).
+    // slots (A = even beat count, B = odd beat count - see m_beatOccurrenceInBar),
+    // on the downbeat and on the subdivision grid. An empty code means silence for
+    // that slot, except codeDownbeat where empty means "use the A/B alternation".
+    // Index 0 ("Click") is the original damped-sine click and is never resolved
+    // through the kit at all (see isVoicingClick()).
     struct VoicingDef
     {
         std::string_view name;
         std::string_view codeA;
         std::string_view codeB;
         std::string_view codeSub;
+        std::string_view codeDownbeat;
     };
     static constexpr int kClickVoicingIndex = 0;
     // clang-format off
     static constexpr auto kVoicings = std::to_array<VoicingDef>({
-        //  name                beat A     beat B     subdivision
-        {"Click",               "",        "",        ""},
-        {"Kick",                "bd",      "bd",      ""},
-        {"Kick + HH",           "bd",      "bd",      "hh"},
-        {"HH only",             "hh",      "hh",      "hhghost"},
-        {"Kick Snare HH",       "bd",      "sd",      "hh"},
-        {"Timbal",              "timb1",   "timb2",   "timbdmp"},
-        {"Tom",                 "tomlo",   "tom1",    "tom2"},
-        {"Wood",                "wood",    "wood",    "wood"},
-        {"Sticks",              "sstick",  "sstick",  "sstick"},
-        {"Shaker offbeat",      "",        "",        "shaker"},
+        //  name                beat A     beat B     subdivision  downbeat
+        {"Click",               "",        "",        "",          ""},
+        {"Kick",                "bd",      "bd",      "",          ""},
+        {"Kick + HH",           "bd",      "bd",      "hh",        ""},
+        {"HH only",             "hh",      "hh",      "hhghost",   ""},
+        {"Kick Snare HH",       "bd",      "sd",      "hh",        ""},
+        {"Timbal",              "timb1",   "timb2",   "timbdmp",   ""},
+        {"Tom",                 "tomlo",   "tom1",    "tom2",      ""},
+        {"Wood",                "wood",    "wood",    "wood",      ""},
+        {"Sticks",              "sstick",  "sstick",  "sstick",    ""},
+        {"Shaker offbeat",      "",        "",        "shaker",    ""},
+        {"Kick 1, HH",          "hh",      "hh",      "hh",        "bd"},
     });
     // clang-format on
 
@@ -656,7 +659,9 @@ class MetronomeImpl final : public EffectBase
             return;
         }
         const auto& voicing = kVoicings[static_cast<size_t>(m_voicingIndex)];
-        const std::string_view code = (m_beatOccurrenceInBar % 2 == 0) ? voicing.codeA : voicing.codeB;
+        const bool useDownbeatCode = level == ClickAccent::Downbeat && !voicing.codeDownbeat.empty();
+        const std::string_view alternating = (m_beatOccurrenceInBar % 2 == 0) ? voicing.codeA : voicing.codeB;
+        const std::string_view code = useDownbeatCode ? voicing.codeDownbeat : alternating;
         ++m_beatOccurrenceInBar;
         triggerDrumVoice(code, accentGain(level) * m_metroVolumeGain);
     }
