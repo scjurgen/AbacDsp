@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <random>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include "Helpers/ConstructArray.h"
@@ -164,6 +166,13 @@ class VariSpeedTapeDelay
         return m_writeHead;
     }
 
+    // Ring frames written since construction (never wraps in practice): lets a caller work out
+    // how far into a loop the write head is, whatever the speed, wow or flutter did meanwhile.
+    [[nodiscard]] uint64_t framesWritten() const noexcept
+    {
+        return m_framesWritten;
+    }
+
     /// @brief Current ring-buffer position of the given read head, in frames.
     [[nodiscard]] double readHead(const size_t hdIdx) const noexcept
     {
@@ -213,6 +222,49 @@ class VariSpeedTapeDelay
         assert(interleaved.size() >= count * NumChannels);
         installLoopChunk(0, interleaved.subspan(0, count * NumChannels));
         finishLoopLoad(count);
+    }
+
+    // Starts rotating the loopFrames frames most recently written left by shiftLeft frames, in
+    // place, so the frame shiftLeft after the loop start becomes the new start. Heads stay
+    // put. Only while the delay is neither fed nor read; drive it with stepLoopRotation().
+    void beginLoopRotation(const size_t loopFrames, const size_t shiftLeft) noexcept
+    {
+        const auto frames = std::min(loopFrames, BufferSize);
+        m_rotation.frames = frames;
+        m_rotation.start = (m_writeHead + BufferSize - frames) % BufferSize;
+        m_rotation.shift = frames > 0 ? shiftLeft % frames : 0;
+        m_rotation.cursor = 0;
+        m_rotation.pass = m_rotation.shift == 0 ? kRotationDone : 0;
+    }
+
+    // Does at most maxFrames frames of rotation work (each swap touches two); returns true once
+    // the rotation begun by beginLoopRotation() is complete, also when none is pending.
+    [[nodiscard]] bool stepLoopRotation(const size_t maxFrames) noexcept
+    {
+        auto swapsLeft = std::max<size_t>(1, maxFrames / 2);
+        while (m_rotation.pass < kRotationDone && swapsLeft > 0)
+        {
+            const auto [first, last] = rotationPassRange();
+            const auto pairs = (last - first) / 2;
+            while (m_rotation.cursor < pairs && swapsLeft > 0)
+            {
+                swapFrames(ringIndex(m_rotation.start, first + m_rotation.cursor),
+                           ringIndex(m_rotation.start, last - 1 - m_rotation.cursor));
+                ++m_rotation.cursor;
+                --swapsLeft;
+            }
+            if (m_rotation.cursor >= pairs)
+            {
+                ++m_rotation.pass;
+                m_rotation.cursor = 0;
+            }
+        }
+        if (m_rotation.pass < kRotationDone)
+        {
+            return false;
+        }
+        refreshWrapPadding();
+        return true;
     }
 
     void setFlutterDepth(const float value) noexcept
@@ -299,8 +351,56 @@ class VariSpeedTapeDelay
         }
     }
 
+    // A rotation is three reversals: [0, shift), [shift, frames), then [0, frames).
+    static constexpr size_t kRotationDone = 3;
+
+    struct LoopRotation
+    {
+        size_t start{0};
+        size_t frames{0};
+        size_t shift{0};
+        size_t pass{kRotationDone};
+        size_t cursor{0};
+    };
+
+    [[nodiscard]] std::pair<size_t, size_t> rotationPassRange() const noexcept
+    {
+        switch (m_rotation.pass)
+        {
+            case 0:
+                return {0, m_rotation.shift};
+            case 1:
+                return {m_rotation.shift, m_rotation.frames};
+            default:
+                return {0, m_rotation.frames};
+        }
+    }
+
+    [[nodiscard]] static size_t ringIndex(const size_t start, const size_t offset) noexcept
+    {
+        const auto index = start + offset;
+        return index >= BufferSize ? index - BufferSize : index;
+    }
+
+    void swapFrames(const size_t a, const size_t b) noexcept
+    {
+        for (size_t c = 0; c < NumChannels; ++c)
+        {
+            std::swap(m_buffer[a * NumChannels + c], m_buffer[b * NumChannels + c]);
+        }
+    }
+
+    void refreshWrapPadding() noexcept
+    {
+        for (size_t i = 0; i < std::min<size_t>(BufferSize, 6); ++i)
+        {
+            std::copy_n(&m_buffer[i * NumChannels], NumChannels, &m_buffer[(i + BufferSize) * NumChannels]);
+        }
+    }
+
     void writeToRingBuffer(const float* data, const size_t frames) noexcept
     {
+        m_framesWritten += frames;
         if (m_writeHead >= 6)
         {
             if (const auto availableFrames = std::min(BufferSize - m_writeHead, frames); availableFrames >= frames)
@@ -340,6 +440,8 @@ class VariSpeedTapeDelay
     std::array<TimeDistanceSmoother<double>, NumReadHeads> m_rdhd;
 
     size_t m_writeHead{};
+    uint64_t m_framesWritten{0};
+    LoopRotation m_rotation{};
 
     const float* m_input{};
     size_t m_inputSize{0};

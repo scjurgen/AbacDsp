@@ -749,29 +749,105 @@ void pumpBlocks(TapeLooper& sut, const size_t numBlocks)
         sut.processBlock(in, out);
     }
 }
+
+// After a Stop request: the fade-out has to finish before the rewind even starts.
+void pumpUntilRewound(TapeLooper& sut)
+{
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    for (int i = 0; i < 20000 && sut.isRewindInProgressForTest(); ++i)
+    {
+        pumpBlocks(sut, 1);
+    }
 }
 
-TEST(TapeLooperTest, StopFreezesTheLoopClockAndPlayResumesFromTheSamePosition)
+// Blocks 0..kMarkerBlocks of a recording are loud, the rest silent: a loop whose start is audible.
+constexpr size_t kMarkerBlocks = 20;
+
+void recordLoopWithMarkerAtStart(TapeLooper& sut, const size_t loopBlocks)
+{
+    size_t phase = 0;
+    const Buffer silence{};
+    for (size_t block = 0; block < loopBlocks; ++block)
+    {
+        Buffer out{};
+        sut.processBlock(block < kMarkerBlocks ? sineBlock(0.7f, 220.f, phase) : silence, out);
+    }
+}
+
+float rmsOfNextBlocks(TapeLooper& sut, const size_t numBlocks)
+{
+    return outputRms(sut, Buffer{}, numBlocks);
+}
+}
+
+TEST(TapeLooperTest, StopRewindsTheLoopClockAndPlayStartsFromTheBeginning)
 {
     TapeLooper sut(kSampleRate);
     startTransportWithMutedGroove(sut);
     pumpBlocks(sut, 500);
-    const double runningBeats = sut.absoluteLoopBeatsForTest();
-    ASSERT_GT(runningBeats, 0.0);
+    ASSERT_GT(sut.absoluteLoopBeatsForTest(), 0.0);
 
     sut.setGroovePlay(false);
-    pumpBlocks(sut, kBlocksAfterTransportFade);
-    const double frozenBeats = sut.absoluteLoopBeatsForTest();
-    EXPECT_GT(frozenBeats, runningBeats) << "the fade-out keeps the clock running until the output is silent";
-
+    pumpUntilRewound(sut);
+    EXPECT_EQ(sut.absoluteLoopBeatsForTest(), 0.0);
     pumpBlocks(sut, 500);
-    EXPECT_EQ(sut.absoluteLoopBeatsForTest(), frozenBeats);
+    EXPECT_EQ(sut.absoluteLoopBeatsForTest(), 0.0) << "stays at the beginning while stopped";
 
     sut.setGroovePlay(true);
     pumpBlocks(sut, 1);
-    const double resumedBeats = sut.absoluteLoopBeatsForTest();
-    EXPECT_GT(resumedBeats, frozenBeats);
-    EXPECT_LT(resumedBeats, frozenBeats + 0.05) << "resume must continue from the frozen position";
+    EXPECT_GT(sut.absoluteLoopBeatsForTest(), 0.0);
+    EXPECT_LT(sut.absoluteLoopBeatsForTest(), 0.05);
+}
+
+TEST(TapeLooperTest, PlayRequestedDuringTheRewindStartsOnceItIsDone)
+{
+    TapeLooper sut(kSampleRate);
+    startTransportWithMutedGroove(sut);
+    pumpBlocks(sut, 500);
+
+    sut.setGroovePlay(false);
+    pumpBlocks(sut, 10);
+    sut.setGroovePlay(true);
+    pumpBlocks(sut, 100);
+
+    EXPECT_FALSE(sut.isRewindInProgressForTest());
+    EXPECT_GT(sut.absoluteLoopBeatsForTest(), 0.0);
+    EXPECT_LT(sut.absoluteLoopBeatsForTest(), 0.3) << "the clock restarted from the beginning";
+}
+
+TEST(TapeLooperTest, StopRewindsTheTapeSoPlayStartsAtTheStartOfTheLoop)
+{
+    constexpr size_t kLoopBlocks = kTestLoopFrames / kBlock;
+    TapeLooper sut(kSampleRate);
+    sut.setBars(4.f);
+    sut.setBpm(100.f);
+    sut.setRecordA(true);
+    sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
+    recordLoopWithMarkerAtStart(sut, kLoopBlocks);
+    sut.setRecordA(false);
+    ASSERT_GT(rmsOfNextBlocks(sut, kMarkerBlocks), 0.1f) << "the marker comes round again at the loop start";
+    pumpBlocks(sut, kLoopBlocks * 4 / 10);
+
+    sut.setGroovePlay(false);
+    pumpUntilRewound(sut);
+    sut.setGroovePlay(true);
+
+    EXPECT_GT(rmsOfNextBlocks(sut, kMarkerBlocks + 5), 0.2f) << "the marker plays first";
+    pumpBlocks(sut, 30);
+    EXPECT_LT(rmsOfNextBlocks(sut, 100), 0.01f) << "and the silence of the loop follows it";
+}
+
+TEST(TapeLooperTest, RewindLeavesATrackThatNeverRecordedUntouched)
+{
+    TapeLooper sut(kSampleRate);
+    sut.setPlayB(true);
+    startTransportWithMutedGroove(sut);
+    pumpBlocks(sut, 700);
+
+    sut.setGroovePlay(false);
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    EXPECT_FALSE(sut.isRewindInProgressForTest()) << "no recorded audio, so only the groove flush remains";
 }
 
 TEST(TapeLooperTest, StopSilencesTheTapeAndPlayBringsItBack)
@@ -993,6 +1069,103 @@ TEST(TapeLooperTest, SaveThenLoadRoundTripsRecordedAudio)
 
     const auto loadedRms = outputRms(sut, silence, numBlocks);
     EXPECT_NEAR(loadedRms, referenceRms, referenceRms * 0.01f);
+
+    std::filesystem::remove_all(tempDir, ec);
+}
+
+TEST(TapeLooperTest, LoopSavedMidRunStartsAtTheLoopBeginningWhenLoaded)
+{
+    const auto tempDir = std::filesystem::current_path() / "abacdsp_tapelooper_aligned_loop_test";
+    std::error_code ec;
+    std::filesystem::remove_all(tempDir, ec);
+    std::filesystem::create_directories(tempDir);
+
+    TapeLooper sut(kSampleRate);
+    sut.setLoopsDirectory(tempDir.string());
+    ASSERT_TRUE(sut.setScript("SetTrackWow(0, 0, 0, 0)\nSetTrackFlutter(0, 0, 0)\n"));
+    sut.setBars(1.f);
+    sut.setBpm(200.f);
+    sut.setRecordA(true);
+    sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
+    const size_t loopBlocks = TapeLooperDetail::framesForLoop(1.f, 200.f) / kBlock;
+    recordLoopWithMarkerAtStart(sut, loopBlocks);
+    sut.setRecordA(false);
+    pumpBlocks(sut, loopBlocks * 4 / 10);
+
+    const Buffer silence{};
+    sut.requestSaveLoopAs("aligned_loop_test", "");
+    pumpUntilLoopIoSettles(sut, silence);
+    ASSERT_FALSE(sut.isLoopSaveInProgressForTest());
+
+    sut.setClearA(true);
+    Buffer discard{};
+    sut.processBlock(silence, discard);
+    sut.requestLoadLoop("aligned_loop_test");
+    pumpUntilLoopIoSettles(sut, silence);
+    ASSERT_FALSE(sut.isLoopLoadInProgressForTest());
+
+    EXPECT_GT(rmsOfNextBlocks(sut, kMarkerBlocks + 5), 0.2f) << "the loaded loop starts with its marker";
+    pumpBlocks(sut, 30);
+    EXPECT_LT(rmsOfNextBlocks(sut, 100), 0.01f);
+
+    std::filesystem::remove_all(tempDir, ec);
+}
+
+TEST(TapeLooperTest, LoadingALoopRestoresTheGrooveStyleItWasSavedWith)
+{
+    const auto tempDir = std::filesystem::current_path() / "abacdsp_tapelooper_groove_style_test";
+    std::error_code ec;
+    std::filesystem::remove_all(tempDir, ec);
+    std::filesystem::create_directories(tempDir);
+
+    TapeLooper sut(kSampleRate);
+    sut.setLoopsDirectory(tempDir.string());
+    sut.setBars(1.f);
+    sut.setBpm(200.f);
+    const Buffer silence{};
+
+    const auto pumpUntilInstalledNameIs = [&](const std::string& wanted)
+    {
+        for (int i = 0; i < 5000 && sut.installedGrooveNameForTest() != wanted; ++i)
+        {
+            Buffer out{};
+            sut.processBlock(silence, out);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    };
+    const auto pumpUntilInstalledNameChangesFrom = [&](const std::string& previous)
+    {
+        for (int i = 0; i < 5000 && sut.installedGrooveNameForTest() == previous; ++i)
+        {
+            Buffer out{};
+            sut.processBlock(silence, out);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return sut.installedGrooveNameForTest();
+    };
+
+    const auto styles = sut.listGrooveNames();
+    ASSERT_GE(styles.size(), 2u);
+    const auto defaultName = pumpUntilInstalledNameChangesFrom("");
+    ASSERT_FALSE(defaultName.empty());
+
+    sut.requestLoadGroove(styles[0], 0);
+    const auto savedWithName = pumpUntilInstalledNameChangesFrom(defaultName);
+    ASSERT_NE(savedWithName, defaultName) << "needs a style that differs from the default";
+
+    sut.requestSaveLoopAs("groove_style_test", "");
+    pumpUntilLoopIoSettles(sut, silence);
+    ASSERT_FALSE(sut.isLoopSaveInProgressForTest());
+
+    sut.requestLoadGroove(styles[1], 0);
+    const auto otherName = pumpUntilInstalledNameChangesFrom(savedWithName);
+    ASSERT_NE(otherName, savedWithName);
+
+    sut.requestLoadLoop("groove_style_test");
+    pumpUntilLoopIoSettles(sut, silence);
+    pumpUntilInstalledNameIs(savedWithName);
+    EXPECT_EQ(sut.installedGrooveNameForTest(), savedWithName);
 
     std::filesystem::remove_all(tempDir, ec);
 }

@@ -200,6 +200,32 @@ TEST(GrooveDrumPlayerTest, ResetPositionRetriggersImmediately)
     EXPECT_EQ(player.activeVoiceCount(), 1u) << "resetPosition() should re-arm the tick-0 event";
 }
 
+TEST(GrooveDrumPlayerTest, SilenceVoicesCutsASoundingHitAndKeepsThePosition)
+{
+    const auto loop = makeConstLoop(20, 1.f, 1.f);
+    SliceLibrary library(20);
+    library.extractTrack(loop, std::vector<Slice>{{0, 20}});
+
+    GrooveProgram program{{{0, 0, 1.f}}, 1000, 1};
+
+    GrooveDrumPlayer player(kSampleRate);
+    player.setFadeMs(1.f);
+    player.setLibrary(&library);
+    player.setGroove(&program);
+
+    static_cast<void>(player.advanceSample(1));
+    ASSERT_EQ(player.activeVoiceCount(), 1u);
+    const double position = player.tickPosition();
+
+    player.silenceVoices();
+
+    EXPECT_EQ(player.activeVoiceCount(), 0u);
+    EXPECT_EQ(player.tickPosition(), position);
+    const auto out = player.advanceSample(1);
+    EXPECT_EQ(out[0], 0.f);
+    EXPECT_EQ(out[1], 0.f);
+}
+
 TEST(GrooveDrumPlayerTest, LogsOnlyOnceWhenTheLoopRepeats)
 {
     const auto loop = makeConstLoop(4, 1.f, 1.f);

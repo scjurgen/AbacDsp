@@ -25,10 +25,12 @@ at a fixed rate.
 | Groove Life | 0 - 100% | Blends the groove's timing/velocity from fully quantized (0) to the source MIDI's own feel (100) |
 | Script | (button) | Opens the popup editor for the current patch's script. The editor's own Reset button replaces the text with a full skeleton (every available hook, stubbed out) - Cancel discards it, Apply commits it. |
 
-Stop freezes the transport: after a short fade-out the tape tracks, the groove and the loop
-clock all stand still, and Play continues from the same position with tape and groove still in
-sync. Nothing records while stopped, so press Play before Rec. Live input still reaches the
-output, and reverb tails ring out.
+Stop returns everything to the beginning: after a short fade-out the tape tracks, the groove
+and the loop clock stop, and each tape's loop is rotated so its start comes out first on the
+next Play. Tape and groove stay in sync, and Play always starts from the top of the loop. The
+rewind takes a moment (longer for long loops with several recorded tracks); a Play pressed
+meanwhile starts as soon as it is done. Nothing records while stopped, so press Play before
+Rec. Live input still reaches the output, and reverb tails ring out.
 
 Changing the BPM (or Bars) after material has been recorded inevitably breaks sync: the tape
 holds audio recorded at the old tempo, so the groove restarts at beat 1 while the tape plays
@@ -46,9 +48,12 @@ in the current patch. **Settings > Patches** saves/loads full patches, including
 script is currently applied. **Settings > Groove** picks the loaded MIDI groove style/variation.
 **Settings > Loops** saves/loads tracks A/B/C's own recorded audio (not the groove track, which
 plays a loaded MIDI groove rather than holding recorded audio of its own) by name, alongside the
-current patch parameters and the loop's own bars/BPM - Save writes over the currently loaded
-loop, Save As... prompts for a name, and Load replaces tracks A/B/C's audio and restores that
-loop's own bars/BPM. Large loops save and load in the background without blocking playback.
+current patch parameters, the groove style and the loop's own bars/BPM - Save writes over the
+currently loaded loop, Save As... prompts for a name, and Load replaces tracks A/B/C's audio and
+restores that loop's own bars/BPM and groove style (a loop saved before the style was stored keeps
+the current groove). A saved loop always starts at the beginning of the loop, whenever it was
+saved, and a loaded loop starts playing from there with the groove at bar 1. Patches stay pure
+sound design: loading a patch never touches the loop or the groove. Large loops save and load in the background without blocking playback.
 
 A script can also pull in a shared library script with `import "name"` (see `../../LUA-MANUAL.md`) -
 useful for boilerplate reused across several patches. Built-in libraries live in this repo's

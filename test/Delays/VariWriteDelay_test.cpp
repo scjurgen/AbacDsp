@@ -304,4 +304,134 @@ TEST(VariSpeedTapeDelaySafetyMarginTest, MarginIsClampedToInterpolatorFloorAndBu
     EXPECT_NEAR(sut.readHead(0), kBufferSize - kBufferSize / 2.0, 1E-9);
 }
 
+namespace
+{
+constexpr size_t kRotationBufferSize = 64;
+constexpr size_t kRotationLoopFrames = 40;
+constexpr size_t kRotationChannels = 2;
+using RotationDelay = VariSpeedTapeDelay<kRotationBufferSize, kRotationChannels, 1, TileSize>;
+
+[[nodiscard]] std::vector<float> rotationPattern()
+{
+    std::vector<float> pattern(kRotationLoopFrames * kRotationChannels);
+    for (size_t frame = 0; frame < kRotationLoopFrames; ++frame)
+    {
+        pattern[frame * kRotationChannels] = static_cast<float>(frame);
+        pattern[frame * kRotationChannels + 1] = static_cast<float>(frame) + 0.5f;
+    }
+    return pattern;
+}
+
+// Installs the pattern so the loop ends at write head 30: its first 10 frames sit at the end of
+// the ring, the rest at the start, which is the case that needs the wraparound arithmetic.
+void installWrappedLoop(RotationDelay& delay, const std::vector<float>& pattern)
+{
+    const std::span<const float> all(pattern);
+    delay.installLoopChunk(54, all.first(10 * kRotationChannels));
+    delay.installLoopChunk(0, all.subspan(10 * kRotationChannels));
+    delay.finishLoopLoad(30);
+}
+
+[[nodiscard]] std::vector<float> extractWholeLoop(const RotationDelay& delay)
+{
+    std::vector<float> out(kRotationLoopFrames * kRotationChannels);
+    delay.extractLoop(kRotationLoopFrames, out);
+    return out;
+}
+
+[[nodiscard]] size_t stepsToFinishRotation(RotationDelay& delay, const size_t framesPerStep)
+{
+    size_t steps = 1;
+    while (!delay.stepLoopRotation(framesPerStep))
+    {
+        ++steps;
+    }
+    return steps;
+}
+}
+
+class VariSpeedTapeDelayRotationTest : public ::testing::TestWithParam<size_t>
+{
+};
+
+TEST_P(VariSpeedTapeDelayRotationTest, RotatesTheLoopLeftLikeStdRotateAcrossTheRingSeam)
+{
+    const size_t shift = GetParam();
+    const auto pattern = rotationPattern();
+    RotationDelay sut{48000.f, std::make_shared<SincFilter>(sinc4)};
+    installWrappedLoop(sut, pattern);
+
+    auto expected = extractWholeLoop(sut);
+    std::ranges::rotate(expected, expected.begin() +
+                                      static_cast<std::ptrdiff_t>((shift % kRotationLoopFrames) * kRotationChannels));
+
+    sut.beginLoopRotation(kRotationLoopFrames, shift);
+    static_cast<void>(stepsToFinishRotation(sut, 6));
+
+    EXPECT_EQ(extractWholeLoop(sut), expected);
+}
+
+TEST_P(VariSpeedTapeDelayRotationTest, KeepsTheWrapPaddingMirroringTheFirstFrames)
+{
+    const auto pattern = rotationPattern();
+    RotationDelay sut{48000.f, std::make_shared<SincFilter>(sinc4)};
+    installWrappedLoop(sut, pattern);
+
+    sut.beginLoopRotation(kRotationLoopFrames, GetParam());
+    static_cast<void>(stepsToFinishRotation(sut, 1000));
+
+    const auto& buffer = sut.getBuffer();
+    for (size_t i = 0; i < 6 * kRotationChannels; ++i)
+    {
+        EXPECT_EQ(buffer[kRotationBufferSize * kRotationChannels + i], buffer[i]) << "padding sample " << i;
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(Shifts, VariSpeedTapeDelayRotationTest,
+                         ::testing::Values(size_t{0}, size_t{1}, size_t{7}, size_t{20}, size_t{39}, size_t{40},
+                                           size_t{47}));
+
+TEST(VariSpeedTapeDelayRotationStepTest, WorkIsBoundedPerStepAndFinishesInSeveralSteps)
+{
+    const auto pattern = rotationPattern();
+    RotationDelay sut{48000.f, std::make_shared<SincFilter>(sinc4)};
+    installWrappedLoop(sut, pattern);
+
+    sut.beginLoopRotation(kRotationLoopFrames, 13);
+
+    EXPECT_FALSE(sut.stepLoopRotation(4));
+    EXPECT_GT(stepsToFinishRotation(sut, 4), 5u);
+    EXPECT_TRUE(sut.stepLoopRotation(4)) << "stays finished once done";
+}
+
+TEST(VariSpeedTapeDelayRotationStepTest, NothingPendingReportsFinishedAndLeavesTheLoopAlone)
+{
+    const auto pattern = rotationPattern();
+    RotationDelay sut{48000.f, std::make_shared<SincFilter>(sinc4)};
+    installWrappedLoop(sut, pattern);
+    const auto before = extractWholeLoop(sut);
+
+    EXPECT_TRUE(sut.stepLoopRotation(100));
+    sut.beginLoopRotation(kRotationLoopFrames, 0);
+    EXPECT_TRUE(sut.stepLoopRotation(100));
+    EXPECT_EQ(extractWholeLoop(sut), before);
+}
+
+TEST(VariSpeedTapeDelayRotationStepTest, FramesWrittenCountsEveryFedFrame)
+{
+    VariSpeedTapeDelay<500, 1, 1, TileSize> sut{48000.f, std::make_shared<SincFilter>(sinc4)};
+    sut.setRatio(1.f, true);
+    std::array<float, TileSize> block{};
+    for (int i = 0; i < 50; ++i)
+    {
+        sut.feed(block);
+    }
+    const auto before = sut.framesWritten();
+    for (int i = 0; i < 100; ++i)
+    {
+        sut.feed(block);
+    }
+    EXPECT_EQ(sut.framesWritten() - before, 100u * TileSize);
+}
+
 }

@@ -110,6 +110,16 @@ class GrooveDrumPlayer
         m_nextTriggerIndex = 0;
     }
 
+    // Cuts every sounding voice at once, leaving the tick position alone; for a caller that
+    // restarts the groove and must not let a half-played hit resume.
+    void silenceVoices() noexcept
+    {
+        for (Voice& voice : m_voices)
+        {
+            voice.active = false;
+        }
+    }
+
     [[nodiscard]] double tickPosition() const noexcept
     {
         return m_tickPos;

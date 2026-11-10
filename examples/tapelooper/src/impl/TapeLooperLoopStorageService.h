@@ -51,6 +51,7 @@ class TapeLooperLoopStorageService
         std::array<std::vector<float>, NumTracks> trackRight;
         float bars{8.f};
         float bpm{120.f};
+        std::string grooveStyle; // empty for a file saved without one: the current groove is kept
     };
 
     TapeLooperLoopStorageService()
@@ -153,8 +154,8 @@ class TapeLooperLoopStorageService
     // Message thread: sizes this save's own scratch buffers to loopFrames (a real, one-time
     // allocation - safe here, never on the audio thread). writeSaveChunk()/finishSave() below
     // then fill and dispatch them from the audio thread with no further allocation.
-    void beginSave(const std::string& name, const std::string& patchParamsJson, const size_t loopFrames,
-                   const float bars, const float bpm, const float sampleRate)
+    void beginSave(const std::string& name, const std::string& patchParamsJson, const std::string& grooveStyle,
+                   const size_t loopFrames, const float bars, const float bpm, const float sampleRate)
     {
         if (m_savePending)
         {
@@ -162,6 +163,7 @@ class TapeLooperLoopStorageService
         }
         m_saveName = name;
         m_savePatchParamsJson = patchParamsJson;
+        m_saveGrooveStyle = grooveStyle;
         for (auto& v : m_saveTrackLeft)
         {
             v.assign(loopFrames, 0.f);
@@ -251,6 +253,7 @@ class TapeLooperLoopStorageService
         result.trackRight = std::move(m_loadTrackRight);
         result.bars = m_loadBars;
         result.bpm = m_loadBpm;
+        result.grooveStyle = std::move(m_loadGrooveStyle);
         return result;
     }
 
@@ -369,6 +372,10 @@ class TapeLooperLoopStorageService
         nlohmann::json j;
         j["bars"] = m_saveBars;
         j["bpm"] = m_saveBpm;
+        if (!m_saveGrooveStyle.empty())
+        {
+            j["grooveStyle"] = m_saveGrooveStyle;
+        }
         if (!m_savePatchParamsJson.empty())
         {
             try
@@ -415,6 +422,7 @@ class TapeLooperLoopStorageService
     {
         LoopLoadOutcome outcome;
         outcome.attempted = true;
+        m_loadGrooveStyle.clear();
         std::ifstream jsonIn(jsonPath(m_loadName));
         if (jsonIn)
         {
@@ -424,6 +432,7 @@ class TapeLooperLoopStorageService
                 jsonIn >> j;
                 m_loadBars = j.value("bars", 8.f);
                 m_loadBpm = j.value("bpm", 120.f);
+                m_loadGrooveStyle = j.value("grooveStyle", std::string{});
                 if (j.contains("patchParams"))
                 {
                     outcome.patchParamsJson = j.at("patchParams").dump();
@@ -461,6 +470,7 @@ class TapeLooperLoopStorageService
 
     std::string m_saveName;
     std::string m_savePatchParamsJson;
+    std::string m_saveGrooveStyle;
     std::array<std::vector<float>, NumTracks> m_saveTrackLeft;
     std::array<std::vector<float>, NumTracks> m_saveTrackRight;
     float m_saveBars{8.f};
@@ -484,6 +494,7 @@ class TapeLooperLoopStorageService
     std::array<std::vector<float>, NumTracks> m_loadTrackRight;
     float m_loadBars{8.f};
     float m_loadBpm{120.f};
+    std::string m_loadGrooveStyle; // worker-owned until pollLoadCompletion()
     std::mutex m_loadOutcomeMutex;
     LoopLoadOutcome m_loadOutcome;
 

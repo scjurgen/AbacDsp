@@ -5,6 +5,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <iterator>
 #include <memory>
 #include <mutex>
 #include <nlohmann/json.hpp>
@@ -247,6 +249,10 @@ constexpr size_t kClockWaveformBuckets = 2048;
 constexpr float kGrooveTapeReadHeadFrames = 1000.f;
 // Output fade on Stop/Play, so freezing the transport does not click.
 constexpr float kTransportFadeSeconds = 0.01f;
+// Bounds the tape rotation done per block while rewinding, so a long loop never stalls the callback.
+constexpr size_t kRewindFramesPerBlock = 16384;
+// Silence run through a groove tape to flush what it still holds ahead of its read head.
+constexpr size_t kGrooveTapeFlushFrames = static_cast<size_t>(kGrooveTapeReadHeadFrames) + 100;
 }
 
 /**
@@ -717,6 +723,12 @@ class TapeLooperImpl final : public EffectBase
     }
 
     // Test-support only.
+    [[nodiscard]] bool isRewindInProgressForTest() const noexcept
+    {
+        return m_rewindInProgress;
+    }
+
+    // Test-support only.
     [[nodiscard]] std::string installedGrooveNameForTest() const
     {
         return m_grooveKit.installedGrooveName();
@@ -772,7 +784,12 @@ class TapeLooperImpl final : public EffectBase
         const auto bpm = std::max(m_bpmReq.load(std::memory_order_relaxed), TapeLooperDetail::kMinBpm);
         const auto loopFrames =
             TapeLooperDetail::framesForLoopBeats(m_loopTimeKeeper.loopBeatsForBars(static_cast<unsigned>(bars)), bpm);
-        m_loopStorage.beginSave(name, patchParamsJson, loopFrames, bars, bpm, sampleRate());
+        std::string grooveStyle;
+        {
+            std::lock_guard lock(m_grooveStyleMutex);
+            grooveStyle = m_currentGrooveStyle;
+        }
+        m_loopStorage.beginSave(name, patchParamsJson, grooveStyle, loopFrames, bars, bpm, sampleRate());
         m_extractionTotalFramesReq.store(loopFrames, std::memory_order_relaxed);
         m_extractionStartRequested.store(true, std::memory_order_release);
     }
@@ -818,6 +835,7 @@ class TapeLooperImpl final : public EffectBase
         m_loopStorage.checkSaveCompletion();
         checkLoopLoadCompletion();
         processLoopInstall();
+        stepRewind();
 
         for (size_t track = 0; track < m_tapeTrack.size(); ++track)
         {
@@ -888,6 +906,7 @@ class TapeLooperImpl final : public EffectBase
             if (m_clearReq[track].exchange(false, std::memory_order_relaxed))
             {
                 m_tapeTrack[track].reset();
+                m_trackHasContent[track] = false;
             }
             m_playing[track] = m_playReq[track].load(std::memory_order_relaxed);
             m_wowDepth[track] = m_wowDepthReq[track].load(std::memory_order_relaxed);
@@ -929,14 +948,93 @@ class TapeLooperImpl final : public EffectBase
         }
     }
 
-    // Stop fades the output out while everything still runs, then freezes tape and clock
-    // together; Play fades back in from the frozen position, so no resync is ever needed.
+    // Stop fades the output out while everything still runs, then freezes tape and clock and
+    // rewinds them; Play fades back in once the rewind is done, always from the beginning.
     void advanceTransportFade() noexcept
     {
         const float step = static_cast<float>(BlockSize) / (TapeLooperDetail::kTransportFadeSeconds * sampleRate());
+        const bool wasActive = m_transportActive;
+        const bool running = m_groovePlaying && !m_rewindInProgress;
         m_transportGainStart = m_transportGain;
-        m_transportGain = std::clamp(m_transportGain + (m_groovePlaying ? step : -step), 0.f, 1.f);
-        m_transportActive = m_groovePlaying || m_transportGainStart > 0.f;
+        m_transportGain = std::clamp(m_transportGain + (running ? step : -step), 0.f, 1.f);
+        m_transportActive = running || m_transportGainStart > 0.f;
+        if (wasActive && !m_transportActive)
+        {
+            beginRewind();
+        }
+    }
+
+    // Each track's own elapsed phase is the ring frames written since its phase 0, mod the loop:
+    // rotating the loop left by the rest puts phase 0 back at the read head.
+    void beginRewind() noexcept
+    {
+        for (size_t track = 0; track < m_tapeTrack.size(); ++track)
+        {
+            m_trackRewound[track] = true;
+            if (!m_trackHasContent[track] || m_loopRingFrames == 0)
+            {
+                continue;
+            }
+            const auto loopFrames = static_cast<uint64_t>(m_loopRingFrames);
+            const auto elapsed = (m_tapeTrack[track].framesWritten() - m_trackOriginFrames[track]) % loopFrames;
+            if (elapsed != 0)
+            {
+                m_tapeTrack[track].beginLoopRotation(m_loopRingFrames, m_loopRingFrames - static_cast<size_t>(elapsed));
+                m_trackRewound[track] = false;
+            }
+        }
+        m_rewindGrooveFlushedFrames = 0;
+        m_rewindInProgress = true;
+    }
+
+    // One bounded slice of rewind work per block; waits while a loop save or load owns the rings.
+    void stepRewind() noexcept
+    {
+        if (!m_rewindInProgress || m_extractionInProgress || m_installInProgress)
+        {
+            return;
+        }
+        flushGrooveTapesWithSilence();
+        const auto pending = std::ranges::find(m_trackRewound, false);
+        if (pending != m_trackRewound.end())
+        {
+            const auto track = static_cast<size_t>(std::distance(m_trackRewound.begin(), pending));
+            m_trackRewound[track] = m_tapeTrack[track].stepLoopRotation(TapeLooperDetail::kRewindFramesPerBlock);
+            return;
+        }
+        if (m_rewindGrooveFlushedFrames >= TapeLooperDetail::kGrooveTapeFlushFrames)
+        {
+            finishRewind();
+        }
+    }
+
+    void flushGrooveTapesWithSilence() noexcept
+    {
+        const std::array<float, 2 * BlockSize> silence{};
+        std::array<float, 2 * BlockSize> discarded{};
+        m_grooveTape.readBlock(0, discarded);
+        m_grooveTape.feed(silence);
+        m_grooveSendTape.readBlock(0, discarded);
+        m_grooveSendTape.feed(silence);
+        m_rewindGrooveFlushedFrames += BlockSize;
+    }
+
+    void finishRewind() noexcept
+    {
+        for (size_t track = 0; track < m_tapeTrack.size(); ++track)
+        {
+            m_trackOriginFrames[track] = m_tapeTrack[track].framesWritten();
+        }
+        rewindClockAndGroove();
+        m_rewindInProgress = false;
+    }
+
+    void rewindClockAndGroove() noexcept
+    {
+        m_loopTimeKeeper.reset();
+        m_grooveSequencer.resetPosition();
+        m_grooveSequencer.silenceVoices();
+        m_previousLoopPositionFrames = 0;
     }
 
     [[nodiscard]] float transportGainAt(const size_t sampleIndex) const noexcept
@@ -1220,6 +1318,11 @@ class TapeLooperImpl final : public EffectBase
         {
             tape.setReadHead(0, static_cast<float>(loopFrames), true);
         }
+        if (loopFrames != m_loopRingFrames)
+        {
+            m_loopRingFrames = loopFrames;
+            rebaseTrackOrigins();
+        }
         // A groove swap only refreshes the meter: the clock keeps running so the tape and groove
         // stay in phase. Idle needs no reset either, it would just yank the playhead to 0.
         const bool anyTrackActive = std::ranges::any_of(m_recording, [](const bool v) { return v; }) ||
@@ -1231,6 +1334,14 @@ class TapeLooperImpl final : public EffectBase
         }
     }
 #pragma GCC diagnostic pop
+
+    void rebaseTrackOrigins() noexcept
+    {
+        for (size_t track = 0; track < m_tapeTrack.size(); ++track)
+        {
+            m_trackOriginFrames[track] = m_tapeTrack[track].framesWritten();
+        }
+    }
 
     struct LoopClock
     {
@@ -1615,18 +1726,36 @@ class TapeLooperImpl final : public EffectBase
     // buffer is only safe to touch from the audio thread.
     void checkLoopSaveStart() noexcept
     {
+        if (m_rewindInProgress)
+        {
+            return;
+        }
         if (!m_extractionStartRequested.exchange(false, std::memory_order_acquire) || m_extractionInProgress ||
             m_installInProgress)
         {
             return;
         }
+        m_extractionTotalFrames = m_extractionTotalFramesReq.load(std::memory_order_relaxed);
         for (size_t t = 0; t < TapeLooperDetail::kFreeTracks; ++t)
         {
-            m_extractionBaseline[t] = m_tapeTrack[t].writeHead();
+            m_extractionBaseline[t] = loopStartBaseline(t, m_extractionTotalFrames);
         }
-        m_extractionTotalFrames = m_extractionTotalFramesReq.load(std::memory_order_relaxed);
         m_extractionCursor = 0;
         m_extractionInProgress = true;
+    }
+
+    // The write head moved back by the track's elapsed phase, so an extraction of the whole loop
+    // ending there starts at phase 0 instead of wherever the write head happens to be.
+    [[nodiscard]] size_t loopStartBaseline(const size_t track, const size_t loopFrames) const noexcept
+    {
+        const auto writeHead = m_tapeTrack[track].writeHead();
+        if (loopFrames == 0)
+        {
+            return writeHead;
+        }
+        const auto elapsed = static_cast<size_t>((m_tapeTrack[track].framesWritten() - m_trackOriginFrames[track]) %
+                                                 static_cast<uint64_t>(loopFrames));
+        return (writeHead + loopFrames - elapsed) % TapeLooperDetail::kBufferSize;
     }
 
     // Audio thread: copies one bounded chunk per track per block - a full loop can be ~7M
@@ -1666,7 +1795,7 @@ class TapeLooperImpl final : public EffectBase
     // Audio thread: picks up a completed background load and starts its chunked install.
     void checkLoopLoadCompletion() noexcept
     {
-        if (m_installInProgress || m_extractionInProgress)
+        if (m_installInProgress || m_extractionInProgress || m_rewindInProgress)
         {
             return;
         }
@@ -1679,6 +1808,20 @@ class TapeLooperImpl final : public EffectBase
         m_installTotalFrames = m_installResult.trackLeft[0].size();
         m_installCursor = 0;
         m_installInProgress = m_installTotalFrames > 0;
+        if (m_installInProgress)
+        {
+            m_trackHasContent.fill(false);
+            applyLoadedGrooveStyle();
+        }
+    }
+
+    void applyLoadedGrooveStyle()
+    {
+        if (!m_installResult.grooveStyle.empty())
+        {
+            requestLoadGroove(m_installResult.grooveStyle,
+                              static_cast<unsigned>(std::max(0, m_appliedGrooveVariation)));
+        }
     }
 
     // Audio thread: writes one bounded chunk per track per block, then repositions every
@@ -1697,6 +1840,8 @@ class TapeLooperImpl final : public EffectBase
             {
                 m_installChunkScratch[i * 2] = m_installResult.trackLeft[t][m_installCursor + i];
                 m_installChunkScratch[i * 2 + 1] = m_installResult.trackRight[t][m_installCursor + i];
+                m_trackHasContent[t] = m_trackHasContent[t] || m_installChunkScratch[i * 2] != 0.f ||
+                                       m_installChunkScratch[i * 2 + 1] != 0.f;
             }
             m_tapeTrack[t].installLoopChunk(m_installCursor, std::span(m_installChunkScratch).first(chunkFrames * 2));
         }
@@ -1714,6 +1859,9 @@ class TapeLooperImpl final : public EffectBase
             }
             m_barsReq.store(m_installResult.bars, std::memory_order_relaxed);
             m_bpmReq.store(m_installResult.bpm, std::memory_order_relaxed);
+            m_loopRingFrames = m_installTotalFrames;
+            rebaseTrackOrigins();
+            rewindClockAndGroove();
             m_installInProgress = false;
         }
     }
@@ -1732,6 +1880,7 @@ class TapeLooperImpl final : public EffectBase
         std::array<float, 2 * BlockSize> tapeIn = tapeOut;
         if (m_recording[track])
         {
+            m_trackHasContent[track] = true;
             for (size_t i = 0; i < tapeIn.size(); ++i)
             {
                 tapeIn[i] += in[i];
@@ -1976,6 +2125,13 @@ class TapeLooperImpl final : public EffectBase
     bool m_transportActive{false}; // false only once the Stop fade has finished: tape and clock are frozen
     float m_transportGain{0.f};
     float m_transportGainStart{0.f};
+    bool m_rewindInProgress{false};
+    size_t m_rewindGrooveFlushedFrames{0};
+    size_t m_loopRingFrames{0}; // the loop length every tape track's read head currently trails by
+    // Per track: ring frames written when the loop's phase 0 was written, and whether it holds audio.
+    std::array<uint64_t, TapeLooperDetail::kFreeTracks> m_trackOriginFrames{};
+    std::array<bool, TapeLooperDetail::kFreeTracks> m_trackHasContent{};
+    std::array<bool, TapeLooperDetail::kFreeTracks> m_trackRewound{};
     bool m_useClick{false}; // applied state; edge-triggers applyGrooveSourceIfChanged()'s style swap
     std::array<bool, TapeLooperDetail::kFreeTracks> m_lastNotifiedRecording{};
     std::array<float, TapeLooperScriptEngine::kMaxLuaParams> m_luaParamValues{};
