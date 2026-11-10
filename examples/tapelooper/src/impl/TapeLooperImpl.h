@@ -245,6 +245,8 @@ constexpr size_t kClockWaveformBuckets = 2048;
 // VariSpeedTapeDelay's own safety-clamp floor - the smallest read-behind-write
 // distance it allows (constructor default is 4800).
 constexpr float kGrooveTapeReadHeadFrames = 1000.f;
+// Output fade on Stop/Play, so freezing the transport does not click.
+constexpr float kTransportFadeSeconds = 0.01f;
 }
 
 /**
@@ -708,6 +710,18 @@ class TapeLooperImpl final : public EffectBase
         return m_grooveSequencer.activeVoiceCount();
     }
 
+    // Test-support only.
+    [[nodiscard]] double absoluteLoopBeatsForTest() const noexcept
+    {
+        return m_loopTimeKeeper.absolutePositionBeats();
+    }
+
+    // Test-support only.
+    [[nodiscard]] std::string installedGrooveNameForTest() const
+    {
+        return m_grooveKit.installedGrooveName();
+    }
+
     // Test-support only: exposes the tape-speed-scaled beat clock samplesPerBeat() drives.
     [[nodiscard]] size_t samplesPerBeatForTest() const noexcept
     {
@@ -904,19 +918,31 @@ class TapeLooperImpl final : public EffectBase
         m_grooveReverb.setDecay(m_reverbDecayReq.load(std::memory_order_relaxed));
         applyGrooveInstrumentParameters();
 
-        // Engaging Play never resets the shared clock - it keeps advancing while
-        // stopped (recording continues regardless), so the groove just resyncs to
-        // wherever it already is instead of restarting the loop from bar 1.
-        const bool groovePlayReq = m_groovePlayReq.load(std::memory_order_relaxed);
-        if (groovePlayReq && !m_groovePlaying)
-        {
-            m_grooveSequencer.resyncToPosition(m_loopTimeKeeper.absolutePositionBeats());
-        }
-        m_groovePlaying = groovePlayReq;
+        m_groovePlaying = m_groovePlayReq.load(std::memory_order_relaxed);
+        advanceTransportFade();
         applyGrooveSourceIfChanged();
         applyGrooveVariationIfChanged();
         applyGrooveHumanizeIfChanged();
-        advanceCleanLoopClock();
+        if (m_transportActive)
+        {
+            advanceCleanLoopClock();
+        }
+    }
+
+    // Stop fades the output out while everything still runs, then freezes tape and clock
+    // together; Play fades back in from the frozen position, so no resync is ever needed.
+    void advanceTransportFade() noexcept
+    {
+        const float step = static_cast<float>(BlockSize) / (TapeLooperDetail::kTransportFadeSeconds * sampleRate());
+        m_transportGainStart = m_transportGain;
+        m_transportGain = std::clamp(m_transportGain + (m_groovePlaying ? step : -step), 0.f, 1.f);
+        m_transportActive = m_groovePlaying || m_transportGainStart > 0.f;
+    }
+
+    [[nodiscard]] float transportGainAt(const size_t sampleIndex) const noexcept
+    {
+        const float t = static_cast<float>(sampleIndex + 1) / static_cast<float>(BlockSize);
+        return std::lerp(m_transportGainStart, m_transportGain, t);
     }
 
     // Drive interpolates SimpleHysteresis toward its own calibrated non-linear extreme;
@@ -1180,7 +1206,9 @@ class TapeLooperImpl final : public EffectBase
         const float bars = std::clamp(m_barsReq.load(std::memory_order_relaxed), TapeLooperDetail::kMinBars,
                                       TapeLooperDetail::kMaxBars);
         const float bpm = std::max(m_bpm, TapeLooperDetail::kMinBpm);
-        if (bars == static_cast<float>(m_loopTimeKeeper.bars()) && bpm == m_loopTimeKeeper.bpm() && !m_loopMeterDirty)
+        const bool barsOrBpmChanged =
+            bars != static_cast<float>(m_loopTimeKeeper.bars()) || bpm != m_loopTimeKeeper.bpm();
+        if (!barsOrBpmChanged && !m_loopMeterDirty)
         {
             return;
         }
@@ -1192,11 +1220,11 @@ class TapeLooperImpl final : public EffectBase
         {
             tape.setReadHead(0, static_cast<float>(loopFrames), true);
         }
-        // Nothing to resync while idle - LoopTimeKeeper is itself BPM/bar-invariant, so
-        // resetting anyway would just yank the idle playhead back to 0 on every tweak.
+        // A groove swap only refreshes the meter: the clock keeps running so the tape and groove
+        // stay in phase. Idle needs no reset either, it would just yank the playhead to 0.
         const bool anyTrackActive = std::ranges::any_of(m_recording, [](const bool v) { return v; }) ||
                                     std::ranges::any_of(m_playing, [](const bool v) { return v; });
-        if (m_groovePlaying || anyTrackActive)
+        if (barsOrBpmChanged && (m_groovePlaying || anyTrackActive))
         {
             m_grooveSequencer.resetPosition();
             m_loopTimeKeeper.reset();
@@ -1693,38 +1721,50 @@ class TapeLooperImpl final : public EffectBase
     // Reads each track's current tape output before writing this block's
     // input: recording adds live input onto that read-back (overdub, not
     // replace); not recording writes it back unchanged, sustaining the loop.
+    // Reads, records onto and feeds one tape track for a block while the transport runs; the
+    // transport fade scales only what is heard, never what is written back onto the tape.
+    void runTapeTrack(const size_t track, const std::array<float, 2 * BlockSize>& in,
+                      std::array<float, 2 * BlockSize>& mix, std::array<float, BlockSize>& reverbSendIn) noexcept
+    {
+        std::array<float, 2 * BlockSize> tapeOut{};
+        m_tapeTrack[track].readBlock(0, tapeOut);
+
+        std::array<float, 2 * BlockSize> tapeIn = tapeOut;
+        if (m_recording[track])
+        {
+            for (size_t i = 0; i < tapeIn.size(); ++i)
+            {
+                tapeIn[i] += in[i];
+            }
+        }
+        m_tapeTrack[track].feed(tapeIn);
+
+        if (!m_playing[track])
+        {
+            return;
+        }
+        const auto send = m_reverbSend[track];
+        for (size_t i = 0; i < BlockSize; ++i)
+        {
+            const auto gain = m_trackGainSmoother[track].getValue(i) * transportGainAt(i);
+            const auto [wetChainL, wetChainR] =
+                runTrackEffectChain(track, tapeOut[i * 2] * gain, tapeOut[i * 2 + 1] * gain);
+            mix[i * 2] += wetChainL;
+            mix[i * 2 + 1] += wetChainR;
+            reverbSendIn[i] = (wetChainL + wetChainR) * 0.5f * send;
+        }
+    }
+
     void processTapeTracks(const std::array<float, 2 * BlockSize>& in, std::array<float, 2 * BlockSize>& mix) noexcept
     {
         for (size_t track = 0; track < m_tapeTrack.size(); ++track)
         {
-            std::array<float, 2 * BlockSize> tapeOut{};
-            m_tapeTrack[track].readBlock(0, tapeOut);
-
-            std::array<float, 2 * BlockSize> tapeIn = tapeOut;
-            if (m_recording[track])
-            {
-                for (size_t i = 0; i < tapeIn.size(); ++i)
-                {
-                    tapeIn[i] += in[i];
-                }
-            }
-            m_tapeTrack[track].feed(tapeIn);
-
             // Fed only while playing, but ticked every block regardless - its own tail
             // keeps ringing after Play (or the send) drops, the way a real room does.
             std::array<float, BlockSize> reverbSendIn{};
-            if (m_playing[track])
+            if (m_transportActive)
             {
-                const auto send = m_reverbSend[track];
-                for (size_t i = 0; i < BlockSize; ++i)
-                {
-                    const auto gain = m_trackGainSmoother[track].getValue(i);
-                    const auto [wetChainL, wetChainR] =
-                        runTrackEffectChain(track, tapeOut[i * 2] * gain, tapeOut[i * 2 + 1] * gain);
-                    mix[i * 2] += wetChainL;
-                    mix[i * 2 + 1] += wetChainR;
-                    reverbSendIn[i] = (wetChainL + wetChainR) * 0.5f * send;
-                }
+                runTapeTrack(track, in, mix, reverbSendIn);
             }
 
             std::array<float, BlockSize> wetL{};
@@ -1751,13 +1791,16 @@ class TapeLooperImpl final : public EffectBase
     void renderGrooveTrack(std::array<float, 2 * BlockSize>& mix) noexcept
     {
         std::array<float, 2 * BlockSize> grooveOut{};
-        m_grooveTape.readBlock(0, grooveOut);
         std::array<float, 2 * BlockSize> sendOut{};
-        m_grooveSendTape.readBlock(0, sendOut);
+        if (m_transportActive)
+        {
+            m_grooveTape.readBlock(0, grooveOut);
+            m_grooveSendTape.readBlock(0, sendOut);
+        }
 
         std::array<float, 2 * BlockSize> grooveIn{};
         std::array<float, 2 * BlockSize> sendIn{};
-        if (m_groovePlaying)
+        if (m_transportActive)
         {
             // Reconstructs each sample's absolute beat position by walking back
             // from m_loopTimeKeeper's already-advanced (end-of-block) position,
@@ -1788,8 +1831,11 @@ class TapeLooperImpl final : public EffectBase
                 sendIn[i * 2 + 1] = sendR;
             }
         }
-        m_grooveTape.feed(grooveIn);
-        m_grooveSendTape.feed(sendIn);
+        if (m_transportActive)
+        {
+            m_grooveTape.feed(grooveIn);
+            m_grooveSendTape.feed(sendIn);
+        }
 
         std::array<float, BlockSize> reverbSendMono{};
         for (size_t i = 0; i < BlockSize; ++i)
@@ -1800,13 +1846,11 @@ class TapeLooperImpl final : public EffectBase
         std::array<float, BlockSize> wetR{};
         m_grooveReverb.processBlockSplitAdd(reverbSendMono.data(), wetL.data(), wetR.data());
 
-        if (m_groovePlaying)
+        for (size_t i = 0; i < BlockSize; ++i)
         {
-            for (size_t i = 0; i < BlockSize; ++i)
-            {
-                mix[i * 2] += grooveOut[i * 2] * m_grooveLevel;
-                mix[i * 2 + 1] += grooveOut[i * 2 + 1] * m_grooveLevel;
-            }
+            const auto gain = m_grooveLevel * transportGainAt(i);
+            mix[i * 2] += grooveOut[i * 2] * gain;
+            mix[i * 2 + 1] += grooveOut[i * 2 + 1] * gain;
         }
         for (size_t i = 0; i < BlockSize; ++i)
         {
@@ -1929,6 +1973,9 @@ class TapeLooperImpl final : public EffectBase
                                                                    TapeLooperDetail::kDefaultFlutterRate,
                                                                    TapeLooperDetail::kDefaultFlutterRate};
     bool m_groovePlaying{false};
+    bool m_transportActive{false}; // false only once the Stop fade has finished: tape and clock are frozen
+    float m_transportGain{0.f};
+    float m_transportGainStart{0.f};
     bool m_useClick{false}; // applied state; edge-triggers applyGrooveSourceIfChanged()'s style swap
     std::array<bool, TapeLooperDetail::kFreeTracks> m_lastNotifiedRecording{};
     std::array<float, TapeLooperScriptEngine::kMaxLuaParams> m_luaParamValues{};

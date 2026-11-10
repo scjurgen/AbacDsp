@@ -18,12 +18,22 @@ at a fixed rate.
 | Groove Level | -60 - 12 dB | Groove track output level |
 | Rec/Play/Clear A, B, C | (switches) | Per-track record, play, and clear (momentary) |
 | Track Gain A, B, C | -60 - 12 dB | Per-track playback level - a fader, not a mute; Play stays the hard on/off |
-| Groove | (switch) | Play/stop the groove track |
+| Transport | (switch) | Play/stop the whole machine: tape tracks and groove together |
 | BPM | 50 - 250 | Groove/click tempo |
 | Groove Var | 0 - 31 | Selects among the loaded style's variations |
 | Groove Push | -100 - 100% | Timing/velocity bias per drum role: positive laid-back, negative driving |
 | Groove Life | 0 - 100% | Blends the groove's timing/velocity from fully quantized (0) to the source MIDI's own feel (100) |
 | Script | (button) | Opens the popup editor for the current patch's script. The editor's own Reset button replaces the text with a full skeleton (every available hook, stubbed out) - Cancel discards it, Apply commits it. |
+
+Stop freezes the transport: after a short fade-out the tape tracks, the groove and the loop
+clock all stand still, and Play continues from the same position with tape and groove still in
+sync. Nothing records while stopped, so press Play before Rec. Live input still reaches the
+output, and reverb tails ring out.
+
+Changing the BPM (or Bars) after material has been recorded inevitably breaks sync: the tape
+holds audio recorded at the old tempo, so the groove restarts at beat 1 while the tape plays
+on. Changing the groove style or variation does not: the groove keeps its position
+relative to the tape, and only a change of tape speed moves both together.
 
 Everything else - filter, reverb send/size/decay, wow/flutter, drive/distortion, chorus,
 echo, compressor, ring mod, and tremolo - is Lua-only: there's no dial for it, only the

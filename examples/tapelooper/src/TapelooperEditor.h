@@ -392,7 +392,7 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         addAndMakeVisible(groovePlaySwitch);
         groovePlaySwitchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
             valueTreeState, "groovePlay", groovePlaySwitch);
-        groovePlaySwitch.setTooltip(juce::String::fromUTF8("Groove"));
+        groovePlaySwitch.setTooltip(juce::String::fromUTF8("Transport"));
 
         addAndMakeVisible(bpmDial);
         bpmDial.reset(valueTreeState, "bpm");
@@ -1686,7 +1686,7 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> playCSwitchAttachment;
     MomentaryToggleButton clearCSwitch{juce::String::fromUTF8("Clear C")};
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> clearCSwitchAttachment;
-    juce::ToggleButton groovePlaySwitch{juce::String::fromUTF8("Groove")};
+    juce::ToggleButton groovePlaySwitch{juce::String::fromUTF8("Transport")};
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> groovePlaySwitchAttachment;
     CustomRotaryDial bpmDial{this};
     CustomRotaryDial grooveVariationDial{this};

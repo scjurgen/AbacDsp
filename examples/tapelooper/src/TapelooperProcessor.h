@@ -347,7 +347,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("clearC", 1),
                                                                     juce::String::fromUTF8("Clear C"), 0));
         params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("groovePlay", 1),
-                                                                    juce::String::fromUTF8("Groove"), 0));
+                                                                    juce::String::fromUTF8("Transport"), 0));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID("bpm", 1), juce::String::fromUTF8("BPM"),
             juce::NormalisableRange<float>(50, 250, 0.5, 1, false), 120,

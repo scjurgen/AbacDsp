@@ -33,7 +33,7 @@
     {"short": "PLAC", "type": "switch", "display": "Play C", "symbol": "playC", "default": 0},
     {"short": "CLRC", "type": "switch", "display": "Clear C", "symbol": "clearC", "default": 0, "momentary": true},
 
-    {"short": "GPLY", "type": "switch", "display": "Groove", "symbol": "groovePlay", "default": 0,
+    {"short": "GPLY", "type": "switch", "display": "Transport", "symbol": "groovePlay", "default": 0,
       "state_label": {"query": "isGroovePlaying", "on": "Stop", "off": "Play"}},
     {"short": "GBPM", "type": "dial", "display": "BPM", "symbol": "bpm", "default": 120,
       "range": [50, 250, 0.5, 1, false], "precision": 1, "unit": "BPM", "enabled_query": "canEditBpm"},

@@ -55,6 +55,14 @@ float outputRms(TapeLooper& sut, const Buffer& in, const size_t numBlocks)
     return static_cast<float>(std::sqrt(sumSquares / static_cast<double>(sampleCount)));
 }
 
+// Tapes only run while the transport does; the groove is muted so tape-level assertions
+// are not polluted by drum hits.
+void startTransportWithMutedGroove(TapeLooper& sut)
+{
+    sut.setGrooveLevel(-120.f);
+    sut.setGroovePlay(true);
+}
+
 // One RMS per numBlocksPerChunk-sized chunk, so a dip in a single later
 // repeat (rather than a uniform level change) shows up as one low entry.
 std::vector<float> outputRmsPerChunk(TapeLooper& sut, const Buffer& in, const size_t numBlocksPerChunk,
@@ -100,6 +108,7 @@ TEST(TapeLooperTest, StoppedRecordSustainsPreviouslyRecordedLevel)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
     size_t phase = 0;
@@ -130,6 +139,7 @@ TEST(TapeLooperTest, RecordingASecondPassOverdubsOntoTheFirst)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
     const float amplitude = 0.4f;
@@ -169,6 +179,7 @@ TEST(TapeLooperTest, SustainedLoopLevelStaysConsistentAcrossManyRepeats)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
     size_t phase = 0;
@@ -236,6 +247,7 @@ TEST(TapeLooperTest, WowFlutterDepthAudiblyChangesPlayback)
         sut.setTapeSpeed(1.f);
         sut.setRecordA(true);
         sut.setPlayA(true);
+        startTransportWithMutedGroove(sut);
         size_t phase = 0;
         for (size_t block = 0; block < kTestLoopFrames / kBlock; ++block)
         {
@@ -268,6 +280,7 @@ void recordATone(TapeLooper& sut)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
     size_t phase = 0;
     for (size_t block = 0; block < kTestLoopFrames / kBlock; ++block)
     {
@@ -323,6 +336,7 @@ TEST(TapeLooperTest, ScriptCompressorReducesLoudPlaybackLevel)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
     size_t phase = 0;
     const size_t numBlocks = kTestLoopFrames / kBlock;
     for (size_t block = 0; block < numBlocks; ++block)
@@ -411,6 +425,7 @@ TEST(TapeLooperTest, ScriptCanDriveTrackRecordAndPlay)
     sut.setBars(4.f);
     sut.setBpm(100.f);
     sut.setTapeSpeed(1.f);
+    startTransportWithMutedGroove(sut);
     ASSERT_TRUE(sut.setScript("SetTrackRecord(0, true)\nSetTrackPlay(0, true)\n"));
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
@@ -503,6 +518,7 @@ TEST(TapeLooperTest, ScriptTrackGainFadesOutAndBackIn)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
     size_t phase = 0;
@@ -541,6 +557,7 @@ TEST(TapeLooperTest, ScriptTrackFilterAttenuatesHighTonePerTrackOnly)
     sut.setBars(4.f);
     sut.setBpm(100.f);
     sut.setTapeSpeed(1.f);
+    startTransportWithMutedGroove(sut);
     const size_t numBlocks = kTestLoopFrames / kBlock;
 
     sut.setRecordA(true);
@@ -595,6 +612,7 @@ TEST(TapeLooperTest, ScriptReverbSendProducesATailAfterPlayStops)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
 
     const size_t numBlocks = kTestLoopFrames / kBlock;
     size_t phase = 0;
@@ -611,6 +629,7 @@ TEST(TapeLooperTest, ScriptReverbSendProducesATailAfterPlayStops)
     EXPECT_LT(dryTailRms, 1e-5f);
 
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
     ASSERT_TRUE(sut.setScript("SetTrackReverbSend(0, 1)\nSetReverbDecay(800)"));
     outputRms(sut, decoyIn, 50); // feed the reverb bus for a while before cutting the source
     sut.setPlayA(false);
@@ -665,6 +684,161 @@ TEST(TapeLooperTest, TapeSpeedScalesTheGrooveClickBeatClock)
     const auto doubledSpeedSpb = sut.samplesPerBeatForTest();
 
     EXPECT_NEAR(static_cast<double>(doubledSpeedSpb), static_cast<double>(baseSpb) / 2.0, 1.0);
+}
+
+// The shared clock is what the tape's loop phase and the groove are both derived from, so a
+// groove swap must never move it backwards.
+TEST(TapeLooperTest, GrooveSwapNeverRewindsTheLoopClock)
+{
+    TapeLooper sut(kSampleRate);
+    sut.setGroovePlay(true);
+    const Buffer in{};
+    double previousBeats = sut.absoluteLoopBeatsForTest();
+    bool clockRewound = false;
+
+    const auto pumpUntilInstalledNameDiffersFrom = [&](const std::string& previousName)
+    {
+        for (int i = 0; i < 5000 && sut.installedGrooveNameForTest() == previousName; ++i)
+        {
+            Buffer out{};
+            sut.processBlock(in, out);
+            const double beats = sut.absoluteLoopBeatsForTest();
+            clockRewound = clockRewound || beats < previousBeats;
+            previousBeats = beats;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        return sut.installedGrooveNameForTest();
+    };
+
+    const auto firstGroove = pumpUntilInstalledNameDiffersFrom("");
+    ASSERT_FALSE(firstGroove.empty()) << "default groove never finished loading";
+
+    const auto otherGroove = [&]
+    {
+        for (const auto& name : sut.listGrooveNames())
+        {
+            if (name != firstGroove)
+            {
+                return name;
+            }
+        }
+        return std::string{};
+    }();
+    ASSERT_FALSE(otherGroove.empty()) << "needs a second groove to swap to";
+
+    sut.requestLoadGroove(otherGroove, 0);
+    ASSERT_FALSE(pumpUntilInstalledNameDiffersFrom(firstGroove).empty());
+    for (int i = 0; i < 20; ++i)
+    {
+        Buffer out{};
+        sut.processBlock(in, out);
+    }
+    EXPECT_FALSE(clockRewound);
+}
+
+namespace
+{
+constexpr size_t kBlocksAfterTransportFade = 40;
+
+void pumpBlocks(TapeLooper& sut, const size_t numBlocks)
+{
+    const Buffer in{};
+    Buffer out{};
+    for (size_t block = 0; block < numBlocks; ++block)
+    {
+        sut.processBlock(in, out);
+    }
+}
+}
+
+TEST(TapeLooperTest, StopFreezesTheLoopClockAndPlayResumesFromTheSamePosition)
+{
+    TapeLooper sut(kSampleRate);
+    startTransportWithMutedGroove(sut);
+    pumpBlocks(sut, 500);
+    const double runningBeats = sut.absoluteLoopBeatsForTest();
+    ASSERT_GT(runningBeats, 0.0);
+
+    sut.setGroovePlay(false);
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    const double frozenBeats = sut.absoluteLoopBeatsForTest();
+    EXPECT_GT(frozenBeats, runningBeats) << "the fade-out keeps the clock running until the output is silent";
+
+    pumpBlocks(sut, 500);
+    EXPECT_EQ(sut.absoluteLoopBeatsForTest(), frozenBeats);
+
+    sut.setGroovePlay(true);
+    pumpBlocks(sut, 1);
+    const double resumedBeats = sut.absoluteLoopBeatsForTest();
+    EXPECT_GT(resumedBeats, frozenBeats);
+    EXPECT_LT(resumedBeats, frozenBeats + 0.05) << "resume must continue from the frozen position";
+}
+
+TEST(TapeLooperTest, StopSilencesTheTapeAndPlayBringsItBack)
+{
+    TapeLooper sut(kSampleRate);
+    sut.setBars(4.f);
+    sut.setBpm(100.f);
+    sut.setRecordA(true);
+    sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
+
+    size_t phase = 0;
+    for (size_t block = 0; block < kTestLoopFrames / kBlock; ++block)
+    {
+        Buffer out{};
+        sut.processBlock(sineBlock(0.7f, 220.f, phase), out);
+    }
+    sut.setRecordA(false);
+
+    const Buffer silence{};
+    EXPECT_GT(outputRms(sut, silence, 200), 0.1f);
+
+    sut.setGroovePlay(false);
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    EXPECT_LT(outputRms(sut, silence, 200), 1e-5f);
+
+    sut.setGroovePlay(true);
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    EXPECT_GT(outputRms(sut, silence, 200), 0.1f);
+}
+
+TEST(TapeLooperTest, RecordingWhileStoppedWritesNothingToTheTape)
+{
+    TapeLooper sut(kSampleRate);
+    sut.setBars(4.f);
+    sut.setBpm(100.f);
+    sut.setRecordA(true);
+    sut.setPlayA(true);
+
+    size_t phase = 0;
+    for (size_t block = 0; block < kTestLoopFrames / kBlock; ++block)
+    {
+        Buffer out{};
+        sut.processBlock(sineBlock(0.7f, 220.f, phase), out);
+    }
+    sut.setRecordA(false);
+
+    startTransportWithMutedGroove(sut);
+    EXPECT_LT(outputRms(sut, Buffer{}, kTestLoopFrames / kBlock), 1e-5f);
+}
+
+TEST(TapeLooperTest, LiveInputStillReachesTheOutputWhileStopped)
+{
+    TapeLooper sut(kSampleRate);
+    size_t phase = 0;
+    pumpBlocks(sut, kBlocksAfterTransportFade);
+    double sumSquares = 0.0;
+    for (size_t block = 0; block < 50; ++block)
+    {
+        Buffer out{};
+        sut.processBlock(sineBlock(0.5f, 220.f, phase), out);
+        for (size_t i = 0; i < kBlock; ++i)
+        {
+            sumSquares += static_cast<double>(out(i, 0)) * out(i, 0);
+        }
+    }
+    EXPECT_GT(std::sqrt(sumSquares / (50.0 * static_cast<double>(kBlock))), 0.2);
 }
 
 TEST(TapeLooperTest, BeatsInBarFromTimelineDefaultsToFourForAnEmptyTimeline)
@@ -786,6 +960,7 @@ TEST(TapeLooperTest, SaveThenLoadRoundTripsRecordedAudio)
     sut.setTapeSpeed(1.f);
     sut.setRecordA(true);
     sut.setPlayA(true);
+    startTransportWithMutedGroove(sut);
     const size_t loopFrames = TapeLooperDetail::framesForLoop(1.f, 200.f);
     const size_t numBlocks = loopFrames / kBlock;
     size_t phase = 0;
