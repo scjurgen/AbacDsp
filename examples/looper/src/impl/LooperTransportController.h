@@ -339,14 +339,14 @@ class LooperTransportController
         m_deps.sequencer.setEnabled(false);
     }
 
-    // Overdubbing: undo the overdub layer (unchanged from before). Otherwise:
-    // undo the last record instead, aborting an in-progress take or reverting
-    // a just-finished one back to whatever was there before it started.
+    // Undoes the last overdub pass of the active part, running or ended. With no
+    // pass to undo, reverts the last record (aborting an in-progress take).
     void undo()
     {
-        if (isOverdubbing())
+        if (activeRecorder().hasOverdubUndo())
         {
             activeRecorder().undoOverdub();
+            m_deps.requestSpectrogramRegen();
             return;
         }
         if (!activeRecorder().hasUndoSnapshot())

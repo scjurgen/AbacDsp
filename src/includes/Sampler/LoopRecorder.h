@@ -48,6 +48,7 @@ class LoopRecorder
         m_overdubBuffer.assign(m_maxFrames * kChannels, 0.f);
         m_undoBuffer.assign(m_maxFrames * kChannels, 0.f);
         m_undoOverdubBuffer.assign(m_maxFrames * kChannels, 0.f);
+        m_overdubPassBuffer.assign(m_maxFrames * kChannels, 0.f);
         // Covers half a bar of relocate/fold at the slowest supported tempo.
         const size_t scratchFrames = std::max<size_t>(1, static_cast<size_t>(sampleRate * 8.f));
         m_postRollScratch.assign(scratchFrames * kChannels, 0.f);
@@ -72,6 +73,7 @@ class LoopRecorder
     {
         m_recordedFrames = 0;
         m_playPos = 0;
+        m_overdubPassValid = false;
         m_state = LooperState::Recording;
     }
 
@@ -126,12 +128,18 @@ class LoopRecorder
         }
     }
 
+    // A new pass replaces the previous pass snapshot, so only the last pass is undoable.
     void beginOverdub() noexcept
     {
-        if (hasLoop())
+        if (!hasLoop())
         {
-            m_state = LooperState::Overdubbing;
+            return;
         }
+        if (m_state != LooperState::Overdubbing)
+        {
+            snapshotOverdubPass();
+        }
+        m_state = LooperState::Overdubbing;
     }
 
     void endOverdub() noexcept
@@ -144,6 +152,7 @@ class LoopRecorder
 
     void clear() noexcept
     {
+        dropUndoHistory();
         resetOverdub();
         m_state = LooperState::Empty;
         m_recordedFrames = 0;
@@ -160,6 +169,7 @@ class LoopRecorder
             clear();
             return;
         }
+        dropUndoHistory();
         resetOverdub();
         for (size_t frame = 0; frame < frames; ++frame)
         {
@@ -185,12 +195,24 @@ class LoopRecorder
             m_overdubBuffer[frame * kChannels + 1] = right[frame];
         }
         m_hasOverdub = true;
+        m_overdubPassValid = false;
     }
 
+    [[nodiscard]] bool hasOverdubUndo() const noexcept
+    {
+        return m_overdubPassValid;
+    }
+
+    // Restores the overdub layer as it was when the last pass began; one-shot.
     // Ends the take if called mid-overdub, same as endOverdub().
     void undoOverdub() noexcept
     {
-        resetOverdub();
+        if (m_overdubPassValid)
+        {
+            std::copy_n(m_overdubPassBuffer.begin(), m_loopLengthFrames * kChannels, m_overdubBuffer.begin());
+            m_hasOverdub = m_overdubPassHadOverdub;
+            m_overdubPassValid = false;
+        }
         if (m_state == LooperState::Overdubbing)
         {
             m_state = LooperState::Playing;
@@ -200,6 +222,7 @@ class LoopRecorder
     // Ends the take if called mid-overdub, same as endOverdub().
     void mixDownOverdub() noexcept
     {
+        dropUndoHistory();
         for (size_t frame = 0; frame < m_loopLengthFrames; ++frame)
         {
             m_buffer[frame * kChannels] += m_overdubBuffer[frame * kChannels];
@@ -216,6 +239,7 @@ class LoopRecorder
     // goes silent. Ends the take if called mid-overdub, same as endOverdub().
     void replaceWithOverdub() noexcept
     {
+        dropUndoHistory();
         for (size_t frame = 0; frame < m_loopLengthFrames; ++frame)
         {
             m_buffer[frame * kChannels] = m_overdubBuffer[frame * kChannels];
@@ -271,6 +295,7 @@ class LoopRecorder
         m_playPos = 0;
         m_state = (m_loopLengthFrames > 0) ? LooperState::Playing : LooperState::Empty;
         m_undoValid = false;
+        m_overdubPassValid = false;
     }
 
     void processBlock(const AudioBuffer<kChannels, BlockSize>& in, AudioBuffer<kChannels, BlockSize>& out) noexcept
@@ -328,7 +353,7 @@ class LoopRecorder
     [[nodiscard]] size_t approxByteSize() const noexcept
     {
         return (m_buffer.size() + m_overdubBuffer.size() + m_postRollScratch.size() + m_frontScratch.size() +
-                m_undoBuffer.size() + m_undoOverdubBuffer.size()) *
+                m_undoBuffer.size() + m_undoOverdubBuffer.size() + m_overdubPassBuffer.size()) *
                sizeof(float);
     }
 
@@ -496,6 +521,22 @@ class LoopRecorder
             m_overdubBuffer[frame * kChannels + 1] = 0.f;
         }
         m_hasOverdub = false;
+        m_overdubPassValid = false;
+    }
+
+    void snapshotOverdubPass() noexcept
+    {
+        std::copy_n(m_overdubBuffer.begin(), m_loopLengthFrames * kChannels, m_overdubPassBuffer.begin());
+        m_overdubPassHadOverdub = m_hasOverdub;
+        m_overdubPassValid = true;
+    }
+
+    // Clear, load, Mix Down and Replace are not undoable, and must not leave
+    // an older snapshot that Undo could resurrect.
+    void dropUndoHistory() noexcept
+    {
+        m_undoValid = false;
+        m_overdubPassValid = false;
     }
 
     void recordBlock(const AudioBuffer<kChannels, BlockSize>& in, AudioBuffer<kChannels, BlockSize>& out) noexcept
@@ -570,10 +611,13 @@ class LoopRecorder
     std::vector<float> m_frontScratch;
     std::vector<float> m_undoBuffer;
     std::vector<float> m_undoOverdubBuffer;
+    std::vector<float> m_overdubPassBuffer;
 
     size_t m_fadeFrames{0};
     float m_overdubDecay{1.f};
     bool m_hasOverdub{false};
+    bool m_overdubPassHadOverdub{false};
+    bool m_overdubPassValid{false};
     size_t m_undoLoopLengthFrames{0};
     bool m_undoHasOverdub{false};
     bool m_undoValid{false};

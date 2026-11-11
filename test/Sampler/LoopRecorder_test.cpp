@@ -918,4 +918,202 @@ TEST(LoopRecorderTest, UndoRecordIsOneShot)
     EXPECT_FLOAT_EQ(rec.sample(0, 0), 1.f);
 }
 
+namespace
+{
+void recordBaseLoop(Recorder& rec, const float startValue)
+{
+    rec.beginRecord();
+    feed(rec, kBlock, startValue);
+    rec.stopRecordFree();
+}
+
+// The loop is exactly one block long, so one block is one full overdub pass.
+void overdubOnePass(Recorder& rec, const float value)
+{
+    rec.beginOverdub();
+    runOne(rec, value);
+    rec.endOverdub();
+}
+
+void expectOverdubLayerIs(const Recorder& rec, const float value)
+{
+    for (size_t f = 0; f < kBlock; ++f)
+    {
+        EXPECT_FLOAT_EQ(rec.overdubSample(f, 0), value);
+    }
+}
+
+void expectBaseLoopIsRamp(const Recorder& rec, const float startValue)
+{
+    for (size_t f = 0; f < kBlock; ++f)
+    {
+        EXPECT_FLOAT_EQ(rec.sample(f, 0), startValue + static_cast<float>(f));
+    }
+}
+}
+
+TEST(LoopRecorderTest, FreshRecorderHasNoOverdubUndo)
+{
+    Recorder rec{48000.f};
+    EXPECT_FALSE(rec.hasOverdubUndo());
+}
+
+TEST(LoopRecorderTest, UndoOverdubAfterPassEndedRemovesOnlyThePass)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    overdubOnePass(rec, 10.f);
+    ASSERT_TRUE(rec.hasOverdubUndo());
+
+    rec.undoOverdub();
+    EXPECT_EQ(rec.state(), LooperState::Playing);
+    EXPECT_FALSE(rec.hasOverdub());
+    EXPECT_FALSE(rec.hasOverdubUndo());
+    expectBaseLoopIsRamp(rec, 1.f);
+    expectOverdubLayerIs(rec, 0.f);
+}
+
+TEST(LoopRecorderTest, UndoOverdubRemovesOnlyTheLastOfSeveralPasses)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    overdubOnePass(rec, 10.f);
+    overdubOnePass(rec, 5.f);
+    expectOverdubLayerIs(rec, 15.f);
+
+    rec.undoOverdub();
+    EXPECT_TRUE(rec.hasOverdub());
+    expectOverdubLayerIs(rec, 10.f);
+    expectBaseLoopIsRamp(rec, 1.f);
+}
+
+TEST(LoopRecorderTest, UndoOverdubIsOneShot)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    overdubOnePass(rec, 10.f);
+    overdubOnePass(rec, 5.f);
+
+    rec.undoOverdub();
+    rec.undoOverdub(); // the earlier pass is not undoable
+    expectOverdubLayerIs(rec, 10.f);
+}
+
+TEST(LoopRecorderTest, BeginOverdubWhileOverdubbingKeepsThePassStartSnapshot)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.beginOverdub();
+    runOne(rec, 10.f);
+    rec.beginOverdub(); // already overdubbing: must not re-snapshot the half-written layer
+    runOne(rec, 5.f);
+
+    rec.undoOverdub();
+    EXPECT_FALSE(rec.hasOverdub());
+    expectOverdubLayerIs(rec, 0.f);
+}
+
+TEST(LoopRecorderTest, UndoRecordIsStillAvailableAfterTheOverdubWasUndone)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    recordBaseLoop(rec, 100.f);
+    overdubOnePass(rec, 10.f);
+
+    rec.undoOverdub();
+    ASSERT_FALSE(rec.hasOverdubUndo());
+    ASSERT_TRUE(rec.hasUndoSnapshot());
+    expectBaseLoopIsRamp(rec, 100.f);
+
+    rec.undoRecord();
+    expectBaseLoopIsRamp(rec, 1.f);
+}
+
+TEST(LoopRecorderTest, BeginRecordInvalidatesOverdubUndo)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    overdubOnePass(rec, 10.f);
+    ASSERT_TRUE(rec.hasOverdubUndo());
+
+    rec.snapshotForUndo();
+    rec.beginRecord();
+    EXPECT_FALSE(rec.hasOverdubUndo()) << "Undo during a re-record must abort the take, not touch the old pass";
+}
+
+TEST(LoopRecorderTest, UndoRecordInvalidatesOverdubUndo)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    recordBaseLoop(rec, 100.f);
+    overdubOnePass(rec, 10.f);
+
+    rec.undoRecord();
+    EXPECT_FALSE(rec.hasOverdubUndo());
+}
+
+TEST(LoopRecorderTest, MixDownIsNotUndoable)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    overdubOnePass(rec, 10.f);
+
+    rec.mixDownOverdub();
+    EXPECT_FALSE(rec.hasOverdubUndo());
+    EXPECT_FALSE(rec.hasUndoSnapshot());
+}
+
+TEST(LoopRecorderTest, ReplaceIsNotUndoable)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    overdubOnePass(rec, 10.f);
+
+    rec.replaceWithOverdub();
+    EXPECT_FALSE(rec.hasOverdubUndo());
+    EXPECT_FALSE(rec.hasUndoSnapshot());
+}
+
+TEST(LoopRecorderTest, ClearIsNotUndoable)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    overdubOnePass(rec, 10.f);
+
+    rec.clear();
+    EXPECT_FALSE(rec.hasOverdubUndo());
+    EXPECT_FALSE(rec.hasUndoSnapshot());
+    rec.undoRecord();
+    EXPECT_EQ(rec.state(), LooperState::Empty);
+}
+
+TEST(LoopRecorderTest, LoadLoopInvalidatesAllUndo)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    rec.snapshotForUndo();
+    overdubOnePass(rec, 10.f);
+
+    const std::vector<float> samples(kBlock, 3.f);
+    rec.loadLoop(samples, samples);
+    EXPECT_FALSE(rec.hasOverdubUndo());
+    EXPECT_FALSE(rec.hasUndoSnapshot());
+}
+
+TEST(LoopRecorderTest, LoadOverdubInvalidatesOverdubUndo)
+{
+    Recorder rec{48000.f};
+    recordBaseLoop(rec, 1.f);
+    overdubOnePass(rec, 10.f);
+
+    const std::vector<float> samples(kBlock, 3.f);
+    rec.loadOverdub(samples, samples);
+    EXPECT_FALSE(rec.hasOverdubUndo());
+}
+
 }

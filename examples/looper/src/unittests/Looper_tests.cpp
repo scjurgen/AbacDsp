@@ -2179,6 +2179,165 @@ TEST(PartSelection, BarLockedTwoQueuedCrossfadesInARowRestoresEachPartsOwnPlayba
     EXPECT_NEAR(out(kBlock - 1, 0), 1.f, 1e-3f) << "audible output must be part 0's own content again";
 }
 
+namespace
+{
+Buffer constantBuffer(const float value)
+{
+    Buffer buffer{};
+    for (size_t i = 0; i < kBlock; ++i)
+    {
+        buffer(i, 0) = value;
+        buffer(i, 1) = value;
+    }
+    return buffer;
+}
+
+void recordBarLockedPart(Looper& looper, Buffer& out, const float value)
+{
+    const Buffer in = constantBuffer(value);
+    looper.setRecord(true);
+    looper.processBlock(in, out);
+    for (size_t elapsed = kBlock; elapsed < kSamplesPerBar; elapsed += kBlock)
+    {
+        looper.processBlock(in, out);
+    }
+    looper.setRecord(true); // request bar-locked stop (async, quantized)
+    while (looper.isRecording())
+    {
+        looper.processBlock(in, out);
+    }
+}
+
+// Overdubs exactly one full loop of the active part, optionally leaving the pass running.
+void overdubFullLoop(Looper& looper, Buffer& out, const float value, const bool endPass)
+{
+    const Buffer in = constantBuffer(value);
+    const size_t loopLength = looper.rawLoopLengthFrames();
+    looper.setOverdub(true);
+    looper.processBlock(in, out);
+    for (size_t elapsed = kBlock; elapsed < loopLength; elapsed += kBlock)
+    {
+        looper.processBlock(in, out);
+    }
+    if (endPass)
+    {
+        looper.setOverdub(true);
+        looper.processBlock(in, out);
+    }
+}
+
+// Record A, overdub A, record B, back to A; returns once A plays again.
+void playOverdubbedPartAfterVisitingPartB(Looper& looper, Buffer& out, const bool endOverdubBeforeSwitch)
+{
+    looper.setBpm(kBpm);
+    looper.setThreshRec(false);
+    looper.setFadeMs(0.f);
+    looper.setClickVolume(-60.f);
+    recordBarLockedPart(looper, out, 1.f);
+    ASSERT_TRUE(looper.isPlaying());
+    overdubFullLoop(looper, out, 0.5f, endOverdubBeforeSwitch);
+    ASSERT_TRUE(looper.hasOverdub());
+
+    looper.setSelectedPart(1);
+    looper.processBlock(Buffer{}, out);
+    const Buffer inB = constantBuffer(2.f);
+    looper.setRecord(true); // queued: waits for part 0 to wrap
+    looper.processBlock(inB, out);
+    for (int i = 0; i < 5000 && !looper.isRecording(); ++i)
+    {
+        looper.processBlock(inB, out);
+    }
+    ASSERT_TRUE(looper.isRecording()) << "queued record-switch into part 1 never committed";
+    for (size_t elapsed = kBlock; elapsed < kSamplesPerBar; elapsed += kBlock)
+    {
+        looper.processBlock(inB, out);
+    }
+    looper.setRecord(true);
+    while (looper.isRecording())
+    {
+        looper.processBlock(inB, out);
+    }
+    ASSERT_TRUE(looper.isPlaying());
+
+    looper.setSelectedPart(0);
+    looper.processBlock(Buffer{}, out);
+    ASSERT_EQ(looper.currentSelectedPartIndex(), 0);
+    for (int i = 0; i < 5000; ++i)
+    {
+        looper.processBlock(Buffer{}, out);
+    }
+}
+
+void expectUndoRemovesOnlyTheOverdub(const bool endOverdubBeforeSwitch)
+{
+    Looper looper(kSampleRate);
+    Buffer out{};
+    playOverdubbedPartAfterVisitingPartB(looper, out, endOverdubBeforeSwitch);
+    ASSERT_TRUE(looper.isPlaying());
+    ASSERT_TRUE(looper.hasOverdub());
+    if (endOverdubBeforeSwitch)
+    {
+        ASSERT_NEAR(out(kBlock - 1, 0), 1.5f, 5e-3f) << "part 0 plays base plus overdub before Undo";
+    }
+    const size_t loopLength = looper.rawLoopLengthFrames();
+
+    looper.setUndo(true);
+    looper.processBlock(Buffer{}, out);
+    for (int i = 0; i < 100; ++i)
+    {
+        looper.processBlock(Buffer{}, out);
+    }
+    EXPECT_TRUE(looper.isPlaying()) << "Undo must not stop the part";
+    EXPECT_FALSE(looper.hasOverdub());
+    EXPECT_EQ(looper.rawLoopLengthFrames(), loopLength);
+    EXPECT_NEAR(out(kBlock - 1, 0), 1.f, 5e-3f) << "only the overdub is gone, the base take keeps playing";
+}
+}
+
+// Regression (reported bug): Undo after switching to another part and back used to
+// revert the part's record snapshot (empty) and stop it, instead of removing the overdub.
+TEST(PartSelection, UndoAfterSwitchingBackRemovesOnlyTheEndedOverdub)
+{
+    expectUndoRemovesOnlyTheOverdub(true);
+}
+
+TEST(PartSelection, UndoAfterSwitchingBackRemovesOnlyTheOverdubThatWasStillRunning)
+{
+    expectUndoRemovesOnlyTheOverdub(false);
+}
+
+TEST(RecordingModes, UndoTwiceRemovesTheOverdubThenRevertsTheRecord)
+{
+    Looper looper(kSampleRate);
+    looper.setBpm(kBpm);
+    looper.setThreshRec(false);
+    looper.setFreeRecord(true);
+    looper.setFadeMs(0.f);
+    Buffer out{};
+    const Buffer in = constantBuffer(1.f);
+    looper.setRecord(true);
+    looper.processBlock(in, out);
+    looper.setRecord(true);
+    looper.processBlock(in, out);
+    ASSERT_TRUE(looper.isPlaying());
+
+    looper.setOverdub(true);
+    looper.processBlock(in, out);
+    looper.setOverdub(true);
+    looper.processBlock(in, out); // pass ended: Undo no longer sees the Overdubbing state
+    ASSERT_FALSE(looper.isOverdubbing());
+    ASSERT_TRUE(looper.hasOverdub());
+
+    looper.setUndo(true);
+    looper.processBlock(in, out);
+    EXPECT_FALSE(looper.hasOverdub());
+    EXPECT_GT(looper.rawLoopLengthFrames(), 0u) << "first Undo removes only the overdub";
+
+    looper.setUndo(true);
+    looper.processBlock(in, out);
+    EXPECT_EQ(looper.rawLoopLengthFrames(), 0u) << "second Undo reverts the take";
+}
+
 // Regression: a queued switch used to commit at the next global bar
 // instead of when the active part's own multi-bar loop actually wraps.
 // Part 0 is 8 bars; a switch requested partway through must wait it out.
