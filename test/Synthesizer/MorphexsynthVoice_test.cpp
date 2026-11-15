@@ -231,7 +231,7 @@ TEST_F(MorphexsynthVoiceTest, waveMorphMovesTheOscillatorFromItsWaveformToTheSaw
         MorphexsynthVoice voice{kSampleRate, waveShaperTables, curveMap};
         voice.setLevelOscillator(0, 1.f);
         voice.setEnvelopeSustainLevel(1.f);
-        voice.setWaveForm(0, 0);
+        voice.setWaveForm(0, 1);
         voice.setWaveMorph(0, morph);
         voice.triggerVoice(60, 100, 0);
         std::vector<float> measured;
@@ -249,6 +249,71 @@ TEST_F(MorphexsynthVoiceTest, waveMorphMovesTheOscillatorFromItsWaveformToTheSaw
     EXPECT_NE(triangle, saw);
     EXPECT_EQ(triangle, run(-5.f));
     EXPECT_EQ(saw, run(5.f));
+}
+
+/// A sinusoid obeys x[n+1] + x[n-1] = 2 cos(w) x[n]; the returned value is the share of the energy that a best-fit
+/// cos(w) leaves unexplained, so a pure sine gives about 0 and any waveform with harmonics gives clearly more.
+TEST_F(MorphexsynthVoiceTest, waveformIndexZeroIsAPureSine)
+{
+    const auto unexplainedShare = [this](const size_t waveform)
+    {
+        MorphexsynthVoice voice{kSampleRate, waveShaperTables, curveMap};
+        voice.setLevelOscillator(0, 1.f);
+        voice.setEnvelopeSustainLevel(1.f);
+        voice.setCutoff(127.f);
+        voice.setWaveForm(0, waveform);
+        voice.triggerVoice(60, 100, 0);
+        std::array<float, 512> left{};
+        std::array<float, 512> right{};
+        std::vector<double> measured;
+        for (int block = 0; block < 40; ++block)
+        {
+            voice.processBlock(left.data(), right.data(), left.size());
+            if (block >= 20)
+            {
+                measured.insert(measured.end(), left.begin(), left.end());
+            }
+        }
+        double cross{0.0};
+        double energy{0.0};
+        for (size_t n = 1; n + 1 < measured.size(); ++n)
+        {
+            cross += measured[n] * (measured[n + 1] + measured[n - 1]);
+            energy += measured[n] * measured[n];
+        }
+        const double twoCos{cross / energy};
+        double residual{0.0};
+        for (size_t n = 1; n + 1 < measured.size(); ++n)
+        {
+            const double miss{measured[n + 1] + measured[n - 1] - twoCos * measured[n]};
+            residual += miss * miss;
+        }
+        return residual / energy;
+    };
+    const double sine{unexplainedShare(0)};
+    EXPECT_LT(sine, 1e-6);
+    for (const size_t waveform : {2u, 3u, 4u})
+    {
+        EXPECT_GT(unexplainedShare(waveform), 100.0 * sine) << "waveform " << waveform;
+    }
+}
+
+TEST_F(MorphexsynthVoiceTest, anIndexBeyondTheWaveformListSelectsTheLastWaveform)
+{
+    const auto run = [this](const size_t waveform)
+    {
+        MorphexsynthVoice voice{kSampleRate, waveShaperTables, curveMap};
+        voice.setLevelOscillator(0, 1.f);
+        voice.setEnvelopeSustainLevel(1.f);
+        voice.setWaveForm(0, waveform);
+        voice.triggerVoice(60, 100, 0);
+        std::array<float, 512> left{};
+        std::array<float, 512> right{};
+        voice.processBlock(left.data(), right.data(), left.size());
+        return left;
+    };
+    EXPECT_EQ(run(5), run(99));
+    EXPECT_NE(run(0), run(5));
 }
 
 TEST_F(MorphexsynthVoiceTest, envelopeLevelRisesWithTheAttackAndFallsToZeroAfterTheRelease)

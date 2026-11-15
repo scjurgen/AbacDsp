@@ -192,10 +192,12 @@ class MorphexsynthVoice
 
     // --- oscillators ---
 
+    /// @brief Selects an oscillator's wavetable: 0 Sine, 1 Triangle, 2 SharkFin, 3 Saw, 4 Square, 5 White (noise).
+    /// An index beyond the list selects the last one.
     void setWaveForm(const size_t oscillatorIndex, const size_t index)
     {
-        static constexpr std::array<BasicWave, 5> kWaveforms{BasicWave::Triangle, BasicWave::SharkFin, BasicWave::Saw,
-                                                             BasicWave::Square, BasicWave::White};
+        static constexpr std::array<BasicWave, 6> kWaveforms{BasicWave::Sine, BasicWave::Triangle, BasicWave::SharkFin,
+                                                             BasicWave::Saw,  BasicWave::Square,   BasicWave::White};
         m_oscillators[oscillatorIndex].oscillator->setWaveset(0, kWaveforms[std::min(index, kWaveforms.size() - 1)]);
     }
 
