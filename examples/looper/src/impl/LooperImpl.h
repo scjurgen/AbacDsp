@@ -365,6 +365,29 @@ class LooperImpl final : public EffectBase
         return partIndex < AbacDsp::kMaxLoopParts ? m_partGrooveName[partIndex] : std::string();
     }
 
+    // Test-support only.
+    [[nodiscard]] std::string installedGrooveNameForTest() const
+    {
+        return m_grooveKit.installedGrooveName();
+    }
+
+    // Test-support only: the groove's play position within its own loop, in quarter notes.
+    [[nodiscard]] double grooveBeatPositionForTest() const noexcept
+    {
+        const auto* const program = m_grooveKit.program();
+        return program != nullptr ? m_grooveSequencer.tickPosition() / static_cast<double>(program->ticksPerQuarterNote)
+                                  : 0.0;
+    }
+
+    // Test-support only: length of the installed groove's loop, in quarter notes.
+    [[nodiscard]] double grooveLoopBeatsForTest() const noexcept
+    {
+        const auto* const program = m_grooveKit.program();
+        return program != nullptr
+                   ? static_cast<double>(program->loopLengthTicks) / static_cast<double>(program->ticksPerQuarterNote)
+                   : 0.0;
+    }
+
     void setThreshRec(const bool value) noexcept
     {
         m_threshRecReq.store(value, std::memory_order_relaxed);
@@ -1762,8 +1785,15 @@ class LooperImpl final : public EffectBase
         logGrooveChangeIfAny();
         m_grooveSequencer.setLibrary(m_grooveKit.library());
         m_grooveSequencer.setTrackNames(m_grooveKit.installedTrackNames());
+        const bool grooveProgramChanged = m_grooveKit.program() != m_lastGrooveProgram;
+        m_lastGrooveProgram = m_grooveKit.program();
         m_grooveSequencer.setGroove(m_grooveKit.program());
         const bool useGroove = m_useGroove.load(std::memory_order_relaxed) && m_grooveKit.isReady();
+        if (transportRunning && (grooveProgramChanged || (useGroove && !m_grooveWasOn)))
+        {
+            m_grooveSequencer.resyncToPosition(m_grooveLoopBeats);
+        }
+        m_grooveWasOn = useGroove;
         for (size_t i = 0; i < BlockSize; ++i)
         {
             if (!transportRunning)
@@ -1776,15 +1806,12 @@ class LooperImpl final : public EffectBase
                 // May change beatsPerBar/bpm for the bar about to start: read
                 // samplesPerBeat fresh below rather than caching it per block.
                 applyMeterAtBarBoundary();
-                // The groove free-runs on its own length; only force it back to
-                // tick 0 when the active part's own recorded loop restarts.
-                const size_t loopBars = m_finalizedBarCounts[m_activePartIndex];
-                if (loopBars > 0 && m_timingController.diagBarIndex() % loopBars == 0)
-                {
-                    m_grooveSequencer.resetPosition();
-                }
             }
             const size_t samplesPerBeat = m_seq.samplesPerBeat();
+            // GrooveDrumPlayer's tick math is always quarter-note-relative (matching the
+            // MIDI file's ticksPerQuarterNote); undo the eighth-unit meter's bpm doubling.
+            const size_t samplesPerQuarterNote = m_eighthNoteUnit ? samplesPerBeat * 2 : samplesPerBeat;
+            advanceGrooveLoopBeats(event, samplesPerQuarterNote);
             m_barPos[i] = event.beatIndexInBar * samplesPerBeat + event.beatSamplePos;
             if (event.beatStart)
             {
@@ -1814,14 +1841,29 @@ class LooperImpl final : public EffectBase
 
             if (active && useGroove)
             {
-                // GrooveDrumPlayer's tick math is always quarter-note-relative
-                // (matching the MIDI file's ticksPerQuarterNote); undo the
-                // eighth-unit meter's bpm doubling that samplesPerBeat carries.
-                const size_t samplesPerQuarterNote = m_eighthNoteUnit ? samplesPerBeat * 2 : samplesPerBeat;
                 const auto grooveSample = m_grooveSequencer.advanceSample(samplesPerQuarterNote);
                 grooveOut(i, 0) = grooveSample[0] * m_grooveGain;
                 grooveOut(i, 1) = grooveSample[1] * m_grooveGain;
             }
+        }
+    }
+
+    // Tracks m_seq in quarter notes since bar 1 beat 1 of the loop cycle, groove playing or not.
+    // The groove free-runs on its own length, rewound only at a cycle start (incl. after m_seq.reset()).
+    void advanceGrooveLoopBeats(const AbacDsp::BeatSequencer::GridEvent& event, const size_t samplesPerQuarterNote)
+    {
+        const size_t loopBars = m_finalizedBarCounts[m_activePartIndex];
+        const size_t barIndex = m_timingController.diagBarIndex();
+        const bool cycleStart =
+            event.beatStart && event.beatIndexInBar == 0 && (loopBars > 0 ? barIndex % loopBars == 0 : barIndex == 0);
+        if (cycleStart)
+        {
+            m_grooveLoopBeats = 0.0;
+            m_grooveSequencer.resetPosition();
+        }
+        if (samplesPerQuarterNote > 0)
+        {
+            m_grooveLoopBeats += 1.0 / static_cast<double>(samplesPerQuarterNote);
         }
     }
 
@@ -1854,6 +1896,9 @@ class LooperImpl final : public EffectBase
     // sequencer above, played from a MIDI file instead of the user's own loop.
     GrooveKit m_grooveKit;
     AbacDsp::GrooveDrumPlayer m_grooveSequencer;
+    double m_grooveLoopBeats{0.0};
+    const AbacDsp::GrooveProgram* m_lastGrooveProgram{nullptr};
+    bool m_grooveWasOn{false};
     std::string m_lastLoggedGrooveName;
     std::atomic<bool> m_useGroove{false};
     std::atomic<bool> m_grooveLoadTriggered{false};

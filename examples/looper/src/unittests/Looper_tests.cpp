@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -2885,4 +2886,210 @@ TEST(LooperLoopFile, LoadRestoresDistinctGroovePerPart)
 
     EXPECT_EQ(reader.partGrooveName(0), grooveA);
     EXPECT_EQ(reader.partGrooveName(1), grooveB);
+}
+
+namespace
+{
+constexpr double kGroovePhaseToleranceBeats = 0.02;
+
+// Idles (sleeping briefly so the loader thread can finish) until a groove other than
+// previousName is installed; blocks counts every block processed on the way.
+bool pumpUntilGrooveInstalled(Looper& looper, const std::string& previousName, size_t& blocks)
+{
+    const Buffer in{};
+    Buffer out{};
+    for (int i = 0; i < 5000 && looper.installedGrooveNameForTest() == previousName; ++i)
+    {
+        looper.processBlock(in, out);
+        ++blocks;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return looper.installedGrooveNameForTest() != previousName;
+}
+
+void processBlocks(Looper& looper, const size_t count, size_t& blocks)
+{
+    const Buffer in{};
+    Buffer out{};
+    for (size_t i = 0; i < count; ++i)
+    {
+        looper.processBlock(in, out);
+        ++blocks;
+    }
+}
+
+[[nodiscard]] double beatsAfterBlocks(const size_t blocks)
+{
+    return static_cast<double>(blocks * kBlock) / static_cast<double>(kSamplesPerBeat);
+}
+
+// Distance, in quarter notes, between where the groove is and where a groove that has
+// played continuously since the transport started would be.
+[[nodiscard]] double groovePhaseError(const Looper& looper, const size_t blocksSinceStart)
+{
+    const double loopBeats = looper.grooveLoopBeatsForTest();
+    double distance = std::fmod(looper.grooveBeatPositionForTest() - beatsAfterBlocks(blocksSinceStart), loopBeats);
+    if (distance < 0.0)
+    {
+        distance += loopBeats;
+    }
+    return std::min(distance, loopBeats - distance);
+}
+
+// Free record starts the transport clock at the block that handles the press, so blocks
+// counted from there are the exact time since bar 1 beat 1.
+void startFreeTakeWithDefaultGroove(Looper& looper, std::string& firstGroove)
+{
+    looper.setBpm(kBpm);
+    looper.setThreshRec(false);
+    looper.setFreeRecord(true);
+    looper.setFadeMs(0.f);
+    looper.setUseGroove(true);
+    size_t idleBlocks = 0;
+    ASSERT_TRUE(pumpUntilGrooveInstalled(looper, "", idleBlocks)) << "default groove never finished loading";
+    firstGroove = looper.installedGrooveNameForTest();
+}
+}
+
+// Regression (reported bug): a swapped-in groove used to restart at its tick 0 mid-loop
+// and only fell into step when the loop wrapped to bar 1 beat 1.
+TEST(GroovePhase, SwappingTheGrooveMidTakeKeepsItInPhase)
+{
+    Looper looper(kSampleRate);
+    std::string firstGroove;
+    startFreeTakeWithDefaultGroove(looper, firstGroove);
+    ASSERT_FALSE(firstGroove.empty());
+
+    size_t blocks = 0;
+    looper.setRecord(true);
+    processBlocks(looper, 1000, blocks); // about 6 quarter notes into the take
+    ASSERT_LT(groovePhaseError(looper, blocks), kGroovePhaseToleranceBeats) << "the first groove must start in step";
+
+    const auto otherGroove = [&]
+    {
+        for (const auto& name : looper.listGrooveNames())
+        {
+            if (name != firstGroove)
+            {
+                return name;
+            }
+        }
+        return std::string{};
+    }();
+    ASSERT_FALSE(otherGroove.empty()) << "needs a second groove to swap to";
+
+    looper.requestLoadGroove(otherGroove, 0);
+    ASSERT_TRUE(pumpUntilGrooveInstalled(looper, firstGroove, blocks));
+    processBlocks(looper, 20, blocks);
+
+    ASSERT_GT(std::fmod(beatsAfterBlocks(blocks), looper.grooveLoopBeatsForTest()), 0.1)
+        << "swap landed on the groove's own loop start, the test could not tell a restart from a resync";
+    EXPECT_LT(groovePhaseError(looper, blocks), kGroovePhaseToleranceBeats);
+}
+
+TEST(GroovePhase, SwitchingUseGrooveBackOnMidTakeLandsInPhase)
+{
+    Looper looper(kSampleRate);
+    std::string firstGroove;
+    startFreeTakeWithDefaultGroove(looper, firstGroove);
+    ASSERT_FALSE(firstGroove.empty());
+
+    size_t blocks = 0;
+    looper.setRecord(true);
+    processBlocks(looper, 400, blocks);
+    ASSERT_LT(groovePhaseError(looper, blocks), kGroovePhaseToleranceBeats) << "the groove must start in step";
+
+    looper.setUseGroove(false);
+    constexpr size_t kPausedBlocks = 300;
+    processBlocks(looper, kPausedBlocks, blocks);
+    ASSERT_GT(std::fmod(beatsAfterBlocks(kPausedBlocks), looper.grooveLoopBeatsForTest()), 0.1)
+        << "the pause was a whole number of groove loops, the test could not tell a resume from a resync";
+
+    looper.setUseGroove(true);
+    processBlocks(looper, 10, blocks);
+    EXPECT_LT(groovePhaseError(looper, blocks), kGroovePhaseToleranceBeats);
+}
+
+namespace
+{
+void startAutoStopTakeWithDefaultGroove(Looper& looper, const size_t bars, std::string& grooveName)
+{
+    looper.setBpm(kBpm);
+    looper.setThreshRec(false);
+    looper.setFreeRecord(false);
+    looper.setAutoStop(true);
+    looper.setRecordBars(static_cast<float>(bars));
+    looper.setFadeMs(0.f);
+    looper.setUseGroove(true);
+    size_t idleBlocks = 0;
+    ASSERT_TRUE(pumpUntilGrooveInstalled(looper, "", idleBlocks)) << "default groove never finished loading";
+    grooveName = looper.installedGrooveNameForTest();
+}
+
+// Runs the whole auto-stop take; returns the number of blocks processed after (and including)
+// the one that switched the looper into playback.
+size_t recordAutoStopTake(Looper& looper, const size_t bars)
+{
+    Buffer in{};
+    Buffer out{};
+    for (size_t i = 0; i < kBlock; ++i)
+    {
+        in(i, 0) = 0.3f;
+        in(i, 1) = -0.3f;
+    }
+    looper.setRecord(true);
+    size_t guard = 0;
+    do
+    {
+        looper.processBlock(in, out);
+        ++guard;
+    } while (!looper.isPlaying() && guard < (bars + 2) * kSamplesPerBar / kBlock);
+    return looper.isPlaying() ? 1 : 0;
+}
+}
+
+// Regression (reported bug): after a stop and clear, the next take started its groove
+// wherever the previous run left it instead of on bar 1 beat 1.
+TEST(GroovePhase, RecordingAfterStopAndClearStartsGrooveOnBarOne)
+{
+    Looper looper(kSampleRate);
+    std::string grooveName;
+    startAutoStopTakeWithDefaultGroove(looper, 1, grooveName);
+    ASSERT_FALSE(grooveName.empty());
+
+    ASSERT_EQ(recordAutoStopTake(looper, 1), 1u);
+    size_t blocks = 0;
+    processBlocks(looper, 37, blocks);
+    looper.setPlay(true);
+    processBlocks(looper, 2, blocks);
+    ASSERT_FALSE(looper.isPlaying());
+    looper.setClear(true);
+    processBlocks(looper, 2, blocks);
+
+    const double frozenPosition = looper.grooveBeatPositionForTest();
+    ASSERT_GT(frozenPosition, 0.1) << "the stopped groove sat on its own start, the test could not tell a rewind";
+
+    size_t blocksSinceStart = 0;
+    looper.setRecord(true);
+    processBlocks(looper, 5, blocksSinceStart);
+    ASSERT_TRUE(looper.isRecording());
+    EXPECT_LT(groovePhaseError(looper, blocksSinceStart), kGroovePhaseToleranceBeats);
+}
+
+// Regression (reported bug): the take's bars rarely match the groove's own length, so the
+// groove used to carry on from "take length modulo groove length" when playback began.
+TEST(GroovePhase, PlaybackAfterAutoStopTakeStartsGrooveOnBarOne)
+{
+    Looper looper(kSampleRate);
+    std::string grooveName;
+    constexpr size_t kBars = 3;
+    startAutoStopTakeWithDefaultGroove(looper, kBars, grooveName);
+    ASSERT_FALSE(grooveName.empty());
+    ASSERT_GT(std::fmod(static_cast<double>(kBars * kBeatsPerBar), looper.grooveLoopBeatsForTest()), 0.5)
+        << "take length is a whole number of groove loops, the test could not tell a rewind";
+
+    ASSERT_EQ(recordAutoStopTake(looper, kBars), 1u);
+    size_t blocksSincePlayback = 1;
+    processBlocks(looper, 5, blocksSincePlayback);
+    EXPECT_LT(groovePhaseError(looper, blocksSincePlayback), kGroovePhaseToleranceBeats * 2.5);
 }
