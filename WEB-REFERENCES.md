@@ -71,7 +71,9 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Short-time Fourier transform (JOS)](https://ccrma.stanford.edu/~jos/sasp/Short_Time_Fourier_Transform.html) | `SpectrogramBase` |
 | [Mathematics of the DFT (JOS)](https://ccrma.stanford.edu/~jos/mdft/) | `BasicFFT` |
 | [Welch's method](https://en.wikipedia.org/wiki/Welch%27s_method) | `FFTResponse` |
-| [Window function](https://en.wikipedia.org/wiki/Window_function) | `Excitation.h`, `MelColumns.h` |
+| [Window function](https://en.wikipedia.org/wiki/Window_function) | `Excitation.h`, `MelColumns.h`, `HarmonicSpectrum.h` |
+| [Hann window (JOS)](https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html) | `HarmonicSpectrum.h` |
+| [Grandke 1983, doi:10.1109/TIM.1983.4315077](https://doi.org/10.1109/TIM.1983.4315077) | `HarmonicSpectrum.h` |
 | [Mel scale](https://en.wikipedia.org/wiki/Mel_scale) | `MelSpectroGram`, `MelColumns.h` |
 | [Constant-Q transform](https://en.wikipedia.org/wiki/Constant-Q_transform) | `OctaveBandAnalyzer.h` |
 | [Hidden-line removal](https://en.wikipedia.org/wiki/Hidden-line_removal) | `FloatingHorizonFFTImage` |
