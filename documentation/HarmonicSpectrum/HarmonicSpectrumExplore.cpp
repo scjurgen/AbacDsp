@@ -1,6 +1,7 @@
 // Verification plots for src/includes/Analysis/HarmonicSpectrum.h: the amplitude and frequency of a sine against its
 // position between two bins, the harmonics of a band-limited saw against 1/h over the pitch range, and which partials
-// count as inharmonic as one is swept between the harmonics. PyConPlot.py output; see README.md.
+// count as inharmonic as one is swept between the harmonics, and the decimated analysis (saw harmonics and aliasing
+// against the 4th-order Butterworth lowpass). PyConPlot.py output; see README.md.
 
 #include <algorithm>
 #include <array>
@@ -170,12 +171,119 @@ void writeSweep(std::ofstream& out)
     out << "#ideal\n1 1\n3.5 3.5\n";
     std::printf("sweep: %d of 501 positions reported as inharmonic, largest ratio error %.4f\n", reported, worstRatio);
 }
+
+// ---- Decimated by 4: 12 kHz, FFT 512 ----
+
+constexpr size_t kDecimation = 4;
+constexpr size_t kDecimatedFft = 512;
+constexpr double kCutoff = 0.4 * kSampleRate / kDecimation;
+using Decimated = AbacDsp::HarmonicSpectrum<kDecimatedFft, kHarmonics, 3>;
+
+Decimated decimated()
+{
+    Decimated::Settings settings{};
+    settings.decimation = kDecimation;
+    return Decimated{kSampleRate, settings};
+}
+
+/// Two decimated windows, so the lowpass has settled before the analysed one.
+void feedDecimated(Decimated& analyser, const std::vector<Partial>& partials)
+{
+    std::vector<float> signal(2 * kDecimatedFft * kDecimation);
+    for (size_t n = 0; n < signal.size(); ++n)
+    {
+        const double t = static_cast<double>(n) / kSampleRate;
+        double sum{0.0};
+        for (const auto& [hz, amplitude] : partials)
+        {
+            sum += amplitude * std::sin(2.0 * std::numbers::pi * hz * t + 0.7);
+        }
+        signal[n] = static_cast<float>(sum);
+    }
+    analyser.push(signal);
+}
+
+/// The bilinear transform of the 4th-order Butterworth, prewarped at the cutoff as the Biquad is designed.
+double butterworthDb(const double hz)
+{
+    const double ratio =
+        std::tan(std::numbers::pi * hz / kSampleRate) / std::tan(std::numbers::pi * kCutoff / kSampleRate);
+    return toDb(1.0 / std::sqrt(1.0 + std::pow(ratio, 8.0)));
+}
+
+void writeDecimatedSaw(std::ofstream& out)
+{
+    out << "@New plot: title=\"Decimated by 4 (12 kHz, FFT 512): saw harmonics against 1/h (dB) by frequency\" "
+           "miny=-4 maxy=0.5\n#4th-order Butterworth at 4.8 kHz, bilinear (theory)\n";
+    for (int hz = 0; hz <= 4800; hz += 100)
+    {
+        out << hz << " " << butterworthDb(hz) << "\n";
+    }
+    for (const double f0 : {110.0, 220.0, 440.0})
+    {
+        Decimated analyser{decimated()};
+        std::vector<Partial> saw;
+        for (int h = 1; h * f0 < 0.45 * kSampleRate; ++h)
+        {
+            saw.push_back({h * f0, 0.6 / h});
+        }
+        feedDecimated(analyser, saw);
+        const auto frame = analyser.analyse(static_cast<float>(f0));
+        out << "#f0 " << f0 << " Hz\n";
+        double worst{0.0};
+        for (size_t h = 1; h <= kHarmonics && h * f0 <= kCutoff; ++h)
+        {
+            const double hz = static_cast<double>(h) * f0;
+            const double error = toDb(frame.harmonics[h - 1] / (0.6 / static_cast<double>(h)));
+            out << hz << " " << error << "\n";
+            worst = std::max(worst, std::abs(error - butterworthDb(hz)));
+        }
+        std::printf("decimated saw f0 %5.0f Hz: largest deviation from the lowpass %.3f dB\n", f0, worst);
+    }
+}
+
+/// A sine read at the frequency it lands on after keeping every 4th sample; above 4.8 kHz nothing is read.
+void writeDecimatedAlias(std::ofstream& out)
+{
+    out << "@New plot: title=\"Decimated by 4: a sine of 0.5 read where it lands at 12 kHz (dB re 0.5)\" miny=-90 "
+           "maxy=5\n#4th-order Butterworth, bilinear (theory)\n";
+    for (int hz = 1000; hz <= 23000; hz += 100)
+    {
+        out << hz << " " << butterworthDb(hz) << "\n";
+    }
+    out << "#HarmonicSpectrum\n";
+    constexpr double reducedRate = kSampleRate / kDecimation;
+    double loudestAlias{-200.0};
+    double worstDeviation{0.0};
+    for (int hz = 1000; hz <= 23000; hz += 100)
+    {
+        const double landed = std::abs(hz - reducedRate * std::round(hz / reducedRate));
+        if (landed < 100.0 || landed > kCutoff)
+        {
+            continue;
+        }
+        Decimated analyser{decimated()};
+        feedDecimated(analyser, {{static_cast<double>(hz), 0.5}});
+        const double db = toDb(analyser.analyse(static_cast<float>(landed)).harmonics[0] / 0.5);
+        out << hz << " " << db << "\n";
+        if (db > -80.0)
+        {
+            worstDeviation = std::max(worstDeviation, std::abs(db - butterworthDb(hz)));
+        }
+        if (hz > reducedRate / 2)
+        {
+            loudestAlias = std::max(loudestAlias, db);
+        }
+    }
+    std::printf("decimated: loudest alias of a sine above 6 kHz %.1f dB, largest deviation from the lowpass %.2f dB\n",
+                loudestAlias, worstDeviation);
+}
 } // namespace
 
 int main(const int argc, char** argv)
 {
-    const std::array<std::string, 3> names{"hs_scalloping.txt", "hs_saw.txt", "hs_sweep.txt"};
-    std::array<std::ofstream, 3> files;
+    const std::array<std::string, 4> names{"hs_scalloping.txt", "hs_saw.txt", "hs_sweep.txt", "hs_decimated.txt"};
+    std::array<std::ofstream, 4> files;
     for (size_t i = 0; i < files.size(); ++i)
     {
         files[i].open(argc > static_cast<int>(i) + 1 ? argv[i + 1] : names[i]);
@@ -183,5 +291,7 @@ int main(const int argc, char** argv)
     writeScalloping(files[0]);
     writeSaw(files[1]);
     writeSweep(files[2]);
+    writeDecimatedSaw(files[3]);
+    writeDecimatedAlias(files[3]);
     return 0;
 }

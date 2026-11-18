@@ -2,14 +2,15 @@
 
 Checks `src/includes/Analysis/HarmonicSpectrum.h` directly, with no JUCE involved: the amplitude of a sine against its
 position between two bins, the harmonics of a band-limited saw against 1/h over the pitch range, and which partials
-count as inharmonic while one is swept between the harmonics. The class takes one Hann-windowed FFT of the last samples
+count as inharmonic while one is swept between the harmonics, and the decimated analysis against its lowpass. The class
+takes one Hann-windowed FFT of the last samples
 and a known fundamental, and gives the amplitudes of the first harmonics and the strongest partials off the series.
 
 ## Quick start
 
 `./generate.sh` runs the whole pipeline in one step: configures and builds `HarmonicSpectrumExplore` (behind
 `EXPLORE_STUFF`, into a gitignored `build/` at the repo root), runs it, sets up a local `.venv` from `requirements.txt`,
-and renders the three PNGs in this folder. The intermediate `PyConPlot.py` text goes into a gitignored `generated/`
+and renders the four PNGs in this folder. The intermediate `PyConPlot.py` text goes into a gitignored `generated/`
 subfolder. The program prints the figures quoted below.
 
 ## What the class does
@@ -54,11 +55,32 @@ of f0 of a harmonic the partial is taken as part of that harmonic (reported 0); 
 ratio within 0.0002 of the truth. 253 of 501 positions are reported, half of the range, as the tolerance of f0 / 4
 either side of each harmonic predicts.
 
+### Decimated analysis (`hs_decimated.png`)
+
+![Decimated by 4: saw harmonics and aliasing against the lowpass](hs_decimated.png)
+
+With `decimation` n > 1 a 4th-order Butterworth lowpass (two biquads, Q 0.5412 and 1.3066) at 0.4 of the reduced rate
+comes before keeping every n-th sample; harmonics above that cutoff read 0. The charts use n = 4 and an FFT of 512:
+12 kHz, bins 23.4 Hz apart, 43 ms, the cutoff at 4.8 kHz, about 1/9 of the transform work of 4096 points at 48 kHz.
+The theory is the bilinear transform of the Butterworth, prewarped at the cutoff as the biquads are designed:
+`1 / sqrt(1 + (tan(pi f / fs) / tan(pi fc / fs))^8)`.
+
+Top: a saw at 110, 220 and 440 Hz. Each harmonic reads 1/h times the lowpass, within 0.006 dB at 220 Hz and 0.001 dB at
+440 Hz; up to 0.1 dB at 110 Hz, which is 4.7 bins, near the 3.5 bins below which the harmonics overlap (82 Hz here).
+The lowpass costs a harmonic up to 3 dB just below the cutoff.
+
+Bottom: a sine of 0.5 from 1 to 23 kHz, read at the frequency where it lands after the decimation (where that is
+below the cutoff). It follows the lowpass to within 0.01 dB. The loudest alias, of a tone just above 6 kHz that lands
+near the cutoff, is -15.7 dB; a tone above 9.6 kHz lands below 2.4 kHz at -25 dB or less.
+
 ## References
 
 - T. Grandke, "Interpolation Algorithms for Discrete Fourier Transforms of Weighted Signals", IEEE Transactions on
   Instrumentation and Measurement 32(2), 1983, pp. 350-355, doi:10.1109/TIM.1983.4315077
 - Hann window, its kernel and scalloping loss: <https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html>,
   <https://en.wikipedia.org/wiki/Window_function#Hann_and_Hamming_windows>
+
+- Butterworth filter and the bilinear transform: <https://en.wikipedia.org/wiki/Butterworth_filter>,
+  <https://en.wikipedia.org/wiki/Bilinear_transform>
 
 The links are in `WEB-REFERENCES.md`.

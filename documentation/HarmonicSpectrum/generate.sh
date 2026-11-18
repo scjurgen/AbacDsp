@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds HarmonicSpectrumExplore, runs it, and renders the three plots via PyConPlot.py.
+# Builds HarmonicSpectrumExplore, runs it, and renders the four plots via PyConPlot.py.
 # Self-contained: sets up its own build dir and Python venv, both gitignored. Run from
 # anywhere; every path below is resolved relative to this script's own location.
 set -euo pipefail
@@ -15,7 +15,7 @@ DATA_DIR="$SCRIPT_DIR/generated"
 mkdir -p "$DATA_DIR"
 
 "$BUILD_DIR/documentation/HarmonicSpectrum/HarmonicSpectrumExplore" \
-    "$DATA_DIR/hs_scalloping.txt" "$DATA_DIR/hs_saw.txt" "$DATA_DIR/hs_sweep.txt"
+    "$DATA_DIR/hs_scalloping.txt" "$DATA_DIR/hs_saw.txt" "$DATA_DIR/hs_sweep.txt" "$DATA_DIR/hs_decimated.txt"
 
 if [ ! -d "$SCRIPT_DIR/.venv" ]; then
     python3 -m venv "$SCRIPT_DIR/.venv"
@@ -35,4 +35,7 @@ python3 "$PLOT" -f "$DATA_DIR/hs_saw.txt" -o "$SCRIPT_DIR/hs_saw.png" \
 python3 "$PLOT" -f "$DATA_DIR/hs_sweep.txt" -o "$SCRIPT_DIR/hs_sweep.png" \
     --labelx "true ratio to f0" --labely "reported ratio" --width 1200 --height 450 --cols 1
 
-echo "Done: $SCRIPT_DIR/hs_scalloping.png, hs_saw.png, hs_sweep.png"
+python3 "$PLOT" -f "$DATA_DIR/hs_decimated.txt" -o "$SCRIPT_DIR/hs_decimated.png" \
+    --labelx "frequency (Hz)" --labely "dB" --width 1200 --height 700 --cols 1
+
+echo "Done: $SCRIPT_DIR/hs_scalloping.png, hs_saw.png, hs_sweep.png, hs_decimated.png"
