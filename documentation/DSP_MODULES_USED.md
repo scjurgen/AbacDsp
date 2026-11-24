@@ -31,6 +31,8 @@ Scope: only `documentation/*/*.cpp` (and nested) files that `#include` a
 | Analysis/YinPitchDetector.h | YinPitch/StampedYinExplore.cpp (noise comparison) | StampedYinExplore | yes |
 | Filters/LinkwitzRileySplit.h | Filters/LinkwitzRileySplit/LinkwitzRileySplitExplore.cpp | LinkwitzRileySplitExplore | yes |
 | Filters/OnePoleFilter.h | Filters/OnePoleFilter/OnePoleExplore.cpp, Parameters/OnePoleSmootherExplore.cpp | OnePoleExplore, OnePoleSmootherExplore | yes |
+| Filters/TunedComb.h | Filters/TunedComb/TunedCombExplore.cpp | TunedCombExplore | yes |
+| Filters/CombResonator.h | Filters/TunedComb/TunedCombExplore.cpp | TunedCombExplore | yes |
 | Filters/PeakTunedPoleMixing.h | Filters/PoleMixing/PeakTunedExplore.cpp | PeakTunedExplore | yes |
 | Filters/PoleMixingFilter.h | Filters/PoleMixing/PoleMixingExplore.cpp | PoleMixingExplore | yes |
 | Filters/SvfResoBP.h | Filters/BandpassImpulses/BpImpulseExplore.cpp | BandpassImpulseExplore | yes |
@@ -61,6 +63,7 @@ indirect) but do get compiled and exercised by a documentation program.
 | Analysis/ZeroCrossings.h | same | BpImpulseExplore |
 | Filters/BiquadResoBPParallelSIMD.h | standalone SIMD alternative, no example uses it | BpImpulseExplore, BandpassImpulsePerformance (this is literally its performance-comparison benchmark) |
 | Filters/BiquadResoBandPassParallel.h | same | BpImpulseExplore, BandpassImpulsePerformance |
+| Filters/TunedComb.h | no example includes it | TunedCombExplore |
 | Generators/Excitation.h | superseded by ExcitationTechnique.h in the examples | BpImpulseExplore |
 | Generators/RandomStyle/VelvetCrackle.h | no example includes it | VelvetNoise |
 

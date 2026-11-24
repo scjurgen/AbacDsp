@@ -30,6 +30,9 @@ Stable, broad, and worth knowing about independently of any one class.
 | Reference | Cited from |
 | --- | --- |
 | [One-pole filters (JOS)](https://ccrma.stanford.edu/~jos/filters/One_Pole.html) | `OnePoleFilter.h`, `OnePoleSmoother.h`, and by delegation `BlockProcLowpass.h`, `BlockProcHighpass.h` |
+| [Feedback comb filters (JOS)](https://ccrma.stanford.edu/~jos/pasp/Feedback_Comb_Filters.html) | `TunedComb.h` |
+| [First-order allpass interpolation (JOS)](https://ccrma.stanford.edu/~jos/pasp/First_Order_Allpass_Interpolation.html) | `TunedComb.h` |
+| [Karplus-Strong algorithm (JOS)](https://ccrma.stanford.edu/~jos/pasp/Karplus_Strong_Algorithm.html) | `TunedComb.h`, `CombResonator.h` |
 | [Transposed direct forms (JOS)](https://ccrma.stanford.edu/~jos/filters/Transposed_Direct_Forms.html) | `Biquad.h` |
 | [Audio EQ Cookbook](https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html) | `Biquad.h`, `PeakBiquad` |
 | [Chebyshev filter](https://en.wikipedia.org/wiki/Chebyshev_filter) | `ChebyshevBiquad`, `Chebyshev4Lowpass.h` |

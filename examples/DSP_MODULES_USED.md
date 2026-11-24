@@ -218,7 +218,7 @@ tests.
 | Analysis | OctaveBandAnalyzer.h, SimpleStats.h, ZeroCrossings.h |
 | Delays | DispersionDelay.h (only included by the also-unused FdnReverb.h), FracReadHead.h |
 | Diffuser | SchroederAllpass.h (only included by the also-unused SchroederDiffuser.h), SchroederDiffuser.h |
-| Filters | BiquadResoBPParallelSIMD.h, BiquadResoBandPassParallel.h, and 9 unused Sinc/sinc_*.h tables (11_128, 13_256, 21_512, 33_512, 3_128, 5_128, 69_768, 6_128, 8_128 - only sinc_4.h and sinc_7_128.h are reachable) |
+| Filters | BiquadResoBPParallelSIMD.h, BiquadResoBandPassParallel.h, TunedComb.h, and 9 unused Sinc/sinc_*.h tables (11_128, 13_256, 21_512, 33_512, 3_128, 5_128, 69_768, 6_128, 8_128 - only sinc_4.h and sinc_7_128.h are reachable) |
 | Generators | AttackRamp.h, Excitation.h, FileIo/ReadResoVoice.h, JuliaWalk.h, RandomStyle/VelvetCrackle.h, ResoParallelSIMD.h |
 | Graph | OfflineRender.h |
 | Harmony | ChordName.h |
