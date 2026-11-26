@@ -12,6 +12,10 @@ recordings.
   `python-reference/docs/verification/README.md`.
 - `reference-analysis/`: measuring reference recordings and renders (`birdref.py`) and
   the preset-against-recording report (`compare_reference.py`).
+- `SyrinxCalibrate.cpp`, `generate-calibration.sh`: the calibration table of the C++
+  syrinx, see [C++ syrinx](#c-syrinx).
+- `SyrinxExplore.cpp`, `generate.sh`: the verification charts of the C++ syrinx and its
+  comparison with the Python reference; data and WAVs go to `generated/` (gitignored).
 
 ## Setup
 
@@ -30,9 +34,101 @@ creates `python-reference/.venv` (gitignored) with the pinned packages of
 .venv/bin/python tools/make_verification.py
 ```
 
-`--no-respect-gitignore` keeps ruff from walking into parent directories. The
-`reference-analysis/` scripts are checked with the same rules (`ruff.toml` extends the
+`--no-respect-gitignore` keeps ruff from walking into parent directories. The other
+scripts of this folder are checked with the same rules (`ruff.toml` extends the
 reference's `pyproject.toml`).
+
+## C++ syrinx
+
+The source of the real-time port lives in `src/includes/Generators/`:
+
+- `SyrinxNormalForm.h`: the labial oscillator normal form (Gardner et al. 2001), the
+  tonality and effort mapping and `measure()`, which finds the limit cycle at constant
+  alpha and beta.
+- `SyrinxCalibration_generated.h`: natural frequency, mean and amplitudes over 21
+  tonalities x 16 efforts, written by `generate-calibration.sh` from `measure()`. The
+  script compares it with the Python table (`compare_calibration.py`): all seven tables
+  agree to the last of their 6 decimals.
+- `SyrinxOscillator.h`: the generator, one or two coupled halves, pitch imposed by
+  warping time, double state, RK4 with substeps, no allocation.
+
+It follows the Python `sources/syrinx.py` step by step, with three differences that come
+from running sample by sample instead of on a whole element:
+
+- The roughness noise is scaled to unit RMS from the analytic variance of its
+  Butterworth low-pass (Yule-Walker), not by measuring the noise of the element.
+- The cutoffs of the roughness noise and of the DC block are set by the caller; Python
+  derives them from the median and the minimum f0 of the element. `start()` sets the DC
+  block to a quarter of the current f0.
+- The DC block is the core first-order `OnePoleFilter` high-pass (matched-z pole), not a
+  bilinear Butterworth; at a quarter of f0 the two differ by far less than the float
+  resolution of the output.
+
+`generate.sh` builds `SyrinxExplore`, renders the charts below and compares the C++
+waveforms with the Python ones. All renders run at 192 kHz, the 4x oversampled rate the
+voice runs at.
+
+### Waveforms against the Python reference
+
+At 1 kHz and effort 1, for both outputs and three tonalities, the C++ output differs
+from the Python output by at most 2e-6 over 100 ms, which is the float resolution of the
+output; f0 is the same to 0.01 Hz.
+
+![C++ against Python](syrinx_python_compare.png)
+
+### Limit cycle against effort
+
+Peak-to-peak amplitude of x and natural frequency over effort, measured with `measure()`.
+The two onsets are those of the theory (Mindlin and Laje 2005, ch. 3):
+
+- Hopf side (tonality 0.75 and 1): the amplitude grows from zero (sound from effort 0.25
+  to 0.26, below the nominal onset at 0.28 because the calibration counts a cycle only
+  above 0.05 peak to peak) and the frequency starts at a finite value (0.094 and 0.123
+  cycles per tau).
+- Saddle-node side (tonality 0 to 0.5): the amplitude jumps to its full size at the
+  onset (2.1, 1.8, 1.15 at effort 0.28) and the frequency starts at zero. The chart
+  shows 0 up to effort 0.29 to 0.32, where the period is too long for `measure()` to see
+  three periods in its window. f² / (effort - 0.28) stays at 0.0051 to 0.0056 for
+  tonality 0 and 0.25 from effort 0.35 to 0.8, the square-root law of the saddle-node
+  on the invariant circle (the period diverges like 1 / sqrt(alpha - alpha_c)). At
+  tonality 0.5, near the switch between the two onsets, the law holds only close to the
+  onset.
+
+The spike at effort 0.05 for tonality 0.5 is not a limit cycle: alpha is almost 0 there,
+the start x = 0.01 spirals slowly around the fixed point x = 0 and has not settled when
+`measure()` looks. The Python reference shows the same; it is inaudible (the effort
+level is 0 below 0.2) and the oscillator starts at the calibrated mean, not at 0.01.
+
+![limit cycle](syrinx_bifurcation.png)
+
+### Pitch
+
+The time warp holds the requested pitch from 200 Hz to 16 kHz within -0.34 to +0.16
+cents for both outputs and three tonalities (autocorrelation period, refined over 40
+periods). The unit tests ask for 1 %, as the Python tests do.
+
+![pitch error](syrinx_pitch.png)
+
+### Glide and effort ramp
+
+A glide from 300 Hz to 12 kHz in 3 s with 0.1 s fades, and an effort ramp from 0 to 1.5
+at 1 kHz. Both behave as in Python and show two properties of the model, not of the port:
+
+- On the saddle-node side (tonality 0.1) the harmonics reach Nyquist (96 kHz) from about
+  3 kHz upward and fold back. The folded lines stay above 24 kHz, where the 4x
+  decimation removes them; below 24 kHz they are 77 to 115 dB under the harmonics
+  (measured at constant f0 from 1 to 12 kHz). The Hopf side (tonality 0.9) has few
+  harmonics.
+- The fade-out ends with a broadband click: the oscillation stops abruptly at the onset
+  (effort 0.28), where the effort level, which fades from effort 0.75 down to 0.2, is
+  still 0.016 (-36 dB re effort 1).
+
+In the effort ramp the sound starts at 0.56 s (effort 0.28) with its harmonics at once,
+as the saddle-node side (tonality 0.3) should.
+
+![glide](syrinx_glide.png)
+
+![effort ramp](syrinx_effort.png)
 
 ## Reference analysis
 
@@ -115,4 +211,13 @@ crow recording (`rabenkrahe`).
 - Boersma, P. (1993). Accurate short-term analysis of the fundamental frequency and the
   harmonics-to-noise ratio of a sampled sound. IFA Proceedings 17, 97-110 (periodicity
   and pitch tracking with the window's autocorrelation removed).
-- The model references are listed in `python-reference/README.md`.
+- Gardner, T., Cecchi, G., Magnasco, M., Laje, R., Mindlin, G. B. (2001). Simple motor
+  gestures for birdsongs. Phys. Rev. Lett. 87, 208101,
+  https://doi.org/10.1103/PhysRevLett.87.208101 (the normal form).
+- Mindlin, G. B., Laje, R. (2005). The Physics of Birdsong. Springer (Hopf and
+  saddle-node onsets).
+- Suthers, R. A. (1990). Contributions to birdsong from the left and right sides of the
+  intact syrinx. Nature 347, 473-477 (two independent halves).
+- Yule-Walker equations of an autoregressive process (variance of the roughness noise):
+  https://en.wikipedia.org/wiki/Autoregressive_model#Yule%E2%80%93Walker_equations
+- The other model references are listed in `python-reference/README.md`.

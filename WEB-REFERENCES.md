@@ -106,6 +106,8 @@ Cited by author and year rather than URL, being paywalled or journal-hosted:
 | [xoshiro / xoroshiro generators (Vigna)](https://prng.di.unimi.it/) | `Random.h`. xoshiro256** is D. Blackman, S. Vigna, "Scrambled Linear Pseudorandom Number Generators", ACM Transactions on Mathematical Software 47(4), 2021; splitmix64 seeding as recommended there. |
 | [Box-Muller transform](https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform) | `Random.h` |
 | [Julia set](https://en.wikipedia.org/wiki/Julia_set) | `JuliaWalk.h` |
+| [Simple motor gestures for birdsongs (Gardner et al. 2001)](https://doi.org/10.1103/PhysRevLett.87.208101) | `SyrinxNormalForm.h`. The labial oscillator normal form; Hopf and saddle-node onsets also in G. B. Mindlin, R. Laje, "The Physics of Birdsong", Springer, 2005. |
+| [Yule-Walker equations](https://en.wikipedia.org/wiki/Autoregressive_model#Yule%E2%80%93Walker_equations) | `SyrinxOscillator.h` (`UnitLowPassNoise`) |
 | [Elephant, polynomial interpolators (Niemitalo)](https://yehar.com/blog/wp-content/uploads/2009/08/deip.pdf) | `Interpolation.h`, `MultichannelInterpolation.h`. Source of the optimal least-squares kernels. |
 | [Decibel](https://en.wikipedia.org/wiki/Decibel) | `Convert.h` |
 | [Hysteresis](https://en.wikipedia.org/wiki/Hysteresis) | `SimpleHysteresis.h` |
