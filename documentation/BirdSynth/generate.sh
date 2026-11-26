@@ -36,3 +36,7 @@ PY="$VENV/bin/python"
     "$DATA_DIR/syrinx_effort_ramp.wav" "effort 0 to 1.5 at 1 kHz, tonality 0.3"
 
 "$PY" "$SCRIPT_DIR/compare_waveforms.py" "$DATA_DIR" "$SCRIPT_DIR/syrinx_python_compare.png"
+
+cmake --build "$BUILD_DIR" --target TractExplore
+"$BUILD_DIR/documentation/BirdSynth/TractExplore" "$DATA_DIR"
+"$PY" "$SCRIPT_DIR/compare_tract.py" "$DATA_DIR" "$SCRIPT_DIR/tract_compare.png"

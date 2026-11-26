@@ -14,8 +14,11 @@ recordings.
   the preset-against-recording report (`compare_reference.py`).
 - `SyrinxCalibrate.cpp`, `generate-calibration.sh`: the calibration table of the C++
   syrinx, see [C++ syrinx](#c-syrinx).
-- `SyrinxExplore.cpp`, `generate.sh`: the verification charts of the C++ syrinx and its
-  comparison with the Python reference; data and WAVs go to `generated/` (gitignored).
+- `SyrinxExplore.cpp`, `TractExplore.cpp`, `generate.sh`: the verification charts of the
+  C++ syrinx and tract and their comparison with the Python reference; data and WAVs go to
+  `generated/` (gitignored).
+- `fit_absorption.py`: the air absorption table of the example, see
+  [C++ tract](#c-tract).
 
 ## Setup
 
@@ -130,6 +133,39 @@ as the saddle-node side (tonality 0.3) should.
 
 ![effort ramp](syrinx_effort.png)
 
+## C++ tract
+
+The tract pieces of the example live in `examples/birdsynth/src/impl/`. Trachea, OEC,
+formant bank and beak run at the internal 4x rate (192 kHz) on the sum of all sources of a
+bird, as in Python; eq and air absorption run at the plugin's 48 kHz:
+
+- `TracheaTube.h`: the lossy tube with the loss low-pass in the loop, its delay taken out
+  of the delay line, a new length glides to its delay.
+- `BirdTract.h`: `OecResonator` (normalized SVF band-pass), `FormantBank` (scipy's
+  `iirpeak` design per formant), `BeakRadiator` (gape-dependent low-pass and radiation
+  high-pass), and `BirdTract`, which chains them after the trachea.
+- `BirdEqFilter.h`: the `tract.eq` curve as a minimum-phase FIR (cepstral design, 512
+  taps at 48 kHz) instead of the Python zero-phase FFT filter.
+- `BirdAirAbsorption.h`: one-pole low-pass and high shelf whose parameters come from a
+  table fitted to ISO 9613-1 by `fit_absorption.py`, interpolated as the distance glides.
+
+`generate.sh` builds `TractExplore`, which writes impulse responses with the crow-caw
+bird; `compare_tract.py` compares them with the Python pieces, the eq with its curve and
+the air absorption with ISO 9613-1.
+
+- Trachea, OEC, formant bank, beak and the whole chain agree with Python to 0.00 dB from
+  100 Hz to 20 kHz: the same filters with the same coefficients (the SVF of the core is
+  the same topology as the Python one).
+- The eq FIR stays within 0.11 dB of the crow's curve from 200 Hz to 20 kHz. Its phase
+  differs: minimum phase instead of zero phase, so the eq rings after a transient instead
+  of before and after it.
+- The air absorption is an approximation fitted from 500 Hz to 20 kHz at 48 kHz: within
+  0.35 dB of ISO 9613-1 up to 100 m and 3.3 dB at 200 m. Where ISO attenuates by more
+  than 40 dB the filter is only asked for at least 40 dB, which is why its top end stays
+  near -40 dB at 200 m.
+
+![tract against Python](tract_compare.png)
+
 ## Reference analysis
 
 Recordings are not part of the repository and never become part of it: no recordings,
@@ -220,4 +256,8 @@ crow recording (`rabenkrahe`).
   intact syrinx. Nature 347, 473-477 (two independent halves).
 - Yule-Walker equations of an autoregressive process (variance of the roughness noise):
   https://en.wikipedia.org/wiki/Autoregressive_model#Yule%E2%80%93Walker_equations
+- ISO 9613-1:1993, Acoustics: Attenuation of sound during propagation outdoors, Part 1
+  (air absorption).
+- Oppenheim, A. V., Schafer, R. W. (2010). Discrete-Time Signal Processing, 3rd ed.,
+  Pearson, section 13.9 (cepstrum and minimum phase; the eq FIR).
 - The other model references are listed in `python-reference/README.md`.

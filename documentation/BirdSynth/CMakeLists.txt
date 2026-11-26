@@ -14,6 +14,8 @@ include_directories(../../src/includes)
 add_executable(SyrinxCalibrate SyrinxCalibrate.cpp)
 add_executable(SyrinxExplore SyrinxExplore.cpp)
 target_include_directories(SyrinxExplore PRIVATE ../../3rdparty/AudioFile)
+add_executable(TractExplore TractExplore.cpp)
+target_include_directories(TractExplore PRIVATE ../../examples/birdsynth/src/impl)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
