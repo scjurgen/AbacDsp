@@ -97,6 +97,7 @@ if(PACKAGE_TESTS)
 
     add_subdirectory(test)
     add_subdirectory(JuceStandaloneGenerator/unittests)
+    add_subdirectory(examples/birdsynth/src/unittests)
     if(TARGET unit_tests AND TARGET JuceStandaloneGeneratorTests)
         add_dependencies(unit_tests JuceStandaloneGeneratorTests)
     endif()
