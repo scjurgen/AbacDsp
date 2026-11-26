@@ -1,0 +1,118 @@
+# BirdSynth
+
+Reference material for the bird voice synthesizer: the offline Python renderer the
+real-time port is checked against, and the workflow that tuned its presets against real
+recordings.
+
+- `python-reference/`: the `birdsynth` Python package (syrinx normal form, trachea, OEC,
+  formants, EQ, beak, percussion, environment), its 11 presets, its pytest suite and
+  its verification report, copied unchanged from nature-sounds commit 233c072. It is
+  frozen: it is the reference, not a place for new features. The score format and the
+  model are described in `python-reference/README.md`, the comparison with theory in
+  `python-reference/docs/verification/README.md`.
+- `reference-analysis/`: measuring reference recordings and renders (`birdref.py`) and
+  the preset-against-recording report (`compare_reference.py`).
+
+## Setup
+
+```sh
+documentation/BirdSynth/python-reference/scripts/setup-venv.sh
+```
+
+creates `python-reference/.venv` (gitignored) with the pinned packages of
+`requirements.txt` and `birdsynth` itself; both folders use this venv. From
+`python-reference/`:
+
+```sh
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check --no-respect-gitignore src tests tools
+.venv/bin/birdsynth render-presets -o out/presets --spectrograms
+.venv/bin/python tools/make_verification.py
+```
+
+`--no-respect-gitignore` keeps ruff from walking into parent directories. The
+`reference-analysis/` scripts are checked with the same rules (`ruff.toml` extends the
+reference's `pyproject.toml`).
+
+## Reference analysis
+
+Recordings are not part of the repository and never become part of it: no recordings,
+decoded audio or excerpts are committed. They are named by German species name (e.g.
+`rabenkrahe.mp3`) and are always passed with `--reference-dir DIR`. Decoded copies go to
+`reference-analysis/cache/`, plots and renders to `reference-analysis/out/`; both are
+gitignored. Decoding needs `sox` (or `ffmpeg`).
+
+`refdata.py` holds which recording belongs to which preset and, where known, the sections
+confirmed by ear (one bird, no overlapping calls), the single calls in them, the f0 search
+range and the EQ grid. So far only the crow has confirmed sections.
+
+Run with `python-reference/.venv/bin/python reference-analysis/birdref.py <command>`:
+
+| command | what it does |
+|---|---|
+| `ranges` | lists presets, recordings and confirmed sections |
+| `decode` | decodes the recordings into `cache/` (48 kHz mono, peak -1 dBFS) |
+| `segment` | finds calls in the confirmed sections, prints them as a `calls=` tuple, spectrogram with the calls marked |
+| `spectrum` | mean spectrum of the active frames of the calls, reference against renders, with the periodicity; `--peaks N` prints the N highest reference peaks relative to the bird's base frequency (formant candidates) |
+| `body` | low end (200-800 Hz against 1-3.2 kHz) and the fill between the harmonics relative to the harmonic peaks |
+| `periodicity` | median autocorrelation peak in the f0 lag range (1: periodic, 0: noise) |
+| `pitch` | f0 contour per call, median f0, wander (spread around a 100 ms moving average) and frame-to-frame jitter in cents |
+| `eq` | the EQ curve: reference mean spectrum minus that of a render without `tract.eq`, smoothed, sampled on the grid, 0 dB at the first point; prints the `eq` points relative to the base frequency |
+
+Every command except `ranges` and `decode` takes `--preset` (default `crow-caw`); the
+measuring commands take synthetic WAVs as arguments and `--render` for a fresh render of
+the preset. The reference side always uses the confirmed calls; synthetic WAVs are
+segmented automatically.
+
+`compare_reference.py --reference-dir DIR` renders every preset that has a recording
+and writes side-by-side spectrograms and a feature table (element length, onset interval,
+peak frequency, 5-95 % band, flatness) to `out/compare/`. Without confirmed sections it
+uses the loudest 10 s, which in flock recordings catches overlapping calls of several
+birds; `--range PRESET=T0-T1,...` points it at sections found by ear.
+
+Self-check, done with a stand-in recording made of 12 crow-caw renders at the confirmed
+onsets: `segment` finds the 12 calls within 10 ms of the onsets, and `eq` gives back the
+preset's own EQ curve within about 1 dB.
+
+### Adding a species
+
+1. Put the recording into the reference directory, add the preset with its file stem to
+   `REFERENCES` in `refdata.py`.
+2. Listen and note sections with single calls of one bird; add them as `ranges`. Run
+   `segment`, check the marked calls in the spectrogram, copy the printed `calls`.
+3. Set `f0_hz` around the fundamental and compare reference and render with `spectrum`,
+   `body`, `periodicity` and `pitch`.
+4. Place formants at the reference peaks (`spectrum --peaks`), then measure the remaining
+   difference with `eq` on a grid chosen for the species (`eq_points_hz`).
+5. Listen to the result; the measures do not decide alone.
+
+## How the crow was derived
+
+The `crow-caw` preset (500 g bird, base frequency 1104 Hz) was tuned against a carrion
+crow recording (`rabenkrahe`).
+
+- Recording window: the first comparison used the loudest 10 s of the recording, which
+  is a flock and contained overlapping calls of several birds. Of the sections then
+  checked by ear, four (a, b, c and e) hold single calls of one bird: 3.3-4.7 s,
+  6.6-7.4 s, 8.9-12.1 s and 24.3-28.3 s, with 12 calls between 0.38 and 0.50 s. All later
+  measurements use only these calls.
+- Formants: a least-squares fit of a six-resonance bank to the difference between the
+  reference and a render without formants did not give a usable result. The formants
+  were placed at peaks of the reference mean spectrum instead: 662, 1300, 1900, 2850,
+  5900 and 7200 Hz (0.6 to 6.523 times the base frequency, see the preset for Q and
+  gain).
+- Roughness: the bandwidth of the roughness noise was raised from the default 0.5 f0
+  (slow pitch wander) to 3 f0 (cycle-to-cycle irregularity) at roughness 0.06. Its
+  measures are the pitch wander and jitter (`pitch`) and the fill between the harmonics
+  (`body`).
+- EQ: the remaining difference, measured as the difference of the mean spectra
+  (`birdref.py eq`), on a grid from 2.8 to 10 kHz. It carries the steep valley of the
+  crow calls (from 0 dB at 2.8 kHz down to -14 dB at 3.5 kHz, back to -2 dB at 6 kHz)
+  and the slope above 6 kHz (-13 dB at 9 to 10 kHz).
+
+## References
+
+- Boersma, P. (1993). Accurate short-term analysis of the fundamental frequency and the
+  harmonics-to-noise ratio of a sampled sound. IFA Proceedings 17, 97-110 (periodicity
+  and pitch tracking with the window's autocorrelation removed).
+- The model references are listed in `python-reference/README.md`.

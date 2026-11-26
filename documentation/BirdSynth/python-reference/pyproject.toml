@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "birdsynth"
+version = "0.1.0"
+description = "Offline synthesis of bird vocalizations and beak sounds from a JSON score"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["numpy>=2.0", "scipy>=1.14"]
+
+[project.optional-dependencies]
+fast = ["numba>=0.62"]
+dev = ["matplotlib>=3.9", "pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+birdsynth = "birdsynth.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+birdsynth = ["presets/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# Ruff's default excludes already cover .venv and caches; reading .gitignore files
+# makes ruff walk into parent directories, which may not be readable.
+respect-gitignore = false
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY"]

@@ -1,0 +1,25 @@
+{
+  "description": "Owl-like hooting (500 g): long hoot, pause, short note and a tremolo hoot, then bill snaps",
+  "format": {"sample_rate": 48000},
+  "seed": 15,
+  "units": {"time": "relative", "pitch": "relative"},
+  "bird": {"mass_kg": 0.5,
+           "syrinx": {"turbulence": 0.06},
+           "tract": {"reflection": 0.5, "oec": {"tracks_pitch": false, "hz": 800, "q": 1.2, "mix": 0.5}},
+           "beak": {"gape": 0.2, "gape_tracks_pitch": false}},
+  "environment": {"distance_m": 40, "reverb": "forest", "mix": 0.25},
+  "sequence": [
+    {"type": "syllable", "duration": 0.45, "tonality": 0.42,
+     "effort": {"points": [[0, 0], [0.15, 1], [0.8, 0.9], [1, 0]], "curve": "smooth"},
+     "pitch": {"points": [[0, 0.62], [0.2, 0.67], [1, 0.62]], "curve": "smooth"}},
+    {"type": "silence", "duration": 1.1},
+    {"type": "syllable", "duration": 0.07, "tonality": 0.45, "pitch": 0.64},
+    {"type": "syllable", "gap": 0.12, "duration": 0.55, "tonality": 0.42,
+     "effort": {"points": [[0, 0], [0.1, 1], [0.85, 0.85], [1, 0]], "curve": "smooth"},
+     "pitch": {"points": [[0, 0.6], [0.15, 0.68], [1, 0.62]], "curve": "smooth"},
+     "am": {"rate_hz": 12, "depth": 0.45}, "fm": {"rate_hz": 12, "depth_semitones": 0.4}},
+    {"type": "beak", "kind": "snap", "gap": 0.6},
+    {"type": "beak", "kind": "snap", "gap": 0.08, "strength": 0.7},
+    {"type": "silence", "duration": 0.3}
+  ]
+}

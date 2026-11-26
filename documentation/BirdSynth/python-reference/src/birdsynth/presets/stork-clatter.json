@@ -1,0 +1,15 @@
+{
+  "description": "Stork (3.5 kg, long bill): greeting bill clatter, accelerating then slowing, colored by the throat pouch",
+  "format": {"sample_rate": 48000},
+  "seed": 19,
+  "units": {"time": "relative", "pitch": "relative"},
+  "bird": {"mass_kg": 3.5, "beak": {"length_m": 0.19, "mode_hz": 1700}},
+  "sequence": [
+    {"type": "noise", "kind": "hiss", "duration": 0.15, "level": 0.25},
+    {"type": "beak", "kind": "clatter", "time_unit": "s", "gap": 0.1, "count": 22, "rate_hz": [7, 15], "pouch": 0.35},
+    {"type": "beak", "kind": "clatter", "time_unit": "s", "count": 26, "rate_hz": [15, 13], "pouch": 0.45},
+    {"type": "beak", "kind": "clatter", "time_unit": "s", "count": 12, "rate_hz": [13, 6], "pouch": 0.3,
+     "strength": [1.0, 0.4]},
+    {"type": "silence", "duration": 0.15}
+  ]
+}

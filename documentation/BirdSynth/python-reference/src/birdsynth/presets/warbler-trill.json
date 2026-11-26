@@ -1,0 +1,21 @@
+{
+  "description": "Small warbler (9 g): soft descending cadence from short high down-sweeps to lower arched notes",
+  "format": {"sample_rate": 48000},
+  "seed": 12,
+  "units": {"time": "relative", "pitch": "relative"},
+  "bird": {"mass_kg": 0.009},
+  "sequence": [
+    {"type": "repeat", "count": 7, "interval": 0.15, "pitch_step_semitones": -0.6, "effort_step": 1.08,
+     "vary": {"pitch_semitones": 0.2, "duration": 0.1},
+     "body": [{"type": "syllable", "duration": 0.07, "tonality": 0.85,
+               "effort": [[0, 0], [0.1, 0.75], [0.7, 0.8], [1, 0]],
+               "pitch": {"points": [[0, 1.22], [1, 0.86]], "curve": "exp"}}]},
+    {"type": "repeat", "gap": 0.07, "count": 6, "interval": 0.17, "pitch_step_semitones": -0.7,
+     "vary": {"pitch_semitones": 0.25, "duration": 0.1},
+     "body": [{"type": "syllable", "duration": 0.12, "tonality": 0.8,
+               "pitch": {"points": [[0, 0.68], [0.45, 0.8], [1, 0.7]], "curve": "smooth"}}]},
+    {"type": "syllable", "gap": 0.06, "duration": 0.14, "tonality": 0.8,
+     "pitch": {"points": [[0, 0.58], [1, 0.66]], "curve": "smooth"}},
+    {"type": "silence", "duration": 0.5}
+  ]
+}

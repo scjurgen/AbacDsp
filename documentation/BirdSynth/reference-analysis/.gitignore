@@ -1,0 +1,7 @@
+# Recordings, their decoded copies and anything derived from them are never committed.
+cache/
+out/
+*.wav
+*.mp3
+*.flac
+*.ogg

@@ -1,0 +1,30 @@
+{
+  "description": "Goose (3.3 kg): bursts of short nasal honks, then a defensive hiss",
+  "format": {"sample_rate": 48000},
+  "seed": 17,
+  "units": {"time": "relative", "pitch": "relative"},
+  "bird": {"mass_kg": 3.3,
+           "syrinx": {"source": "velocity", "turbulence": 0.25, "roughness": 0.25},
+           "tract": {"reflection": 0.5,
+                     "oec": {"mix": 0.0},
+                     "formants": [
+                       {"freq": 2.3, "q": 8, "gain_db": -2},
+                       {"freq": 5.8, "q": 3, "gain_db": 4},
+                       {"freq": 9.6, "q": 2, "gain_db": -4}
+                     ]},
+           "beak": {"gape": 1.0, "gape_tracks_pitch": false, "resonance_hz": 3000}},
+  "library": {
+    "honk": {"type": "syllable", "duration": 0.031, "tonality": 0.18,
+             "effort": {"points": [[0, 0], [0.15, 1], [0.7, 1], [1, 0]], "curve": "smooth"},
+             "pitch": {"points": [[0, 0.92], [0.3, 1.0], [1, 0.9]], "curve": "smooth"}}
+  },
+  "sequence": [
+    {"type": "repeat", "count": 3, "spacing": 0.22,
+     "body": [{"type": "repeat", "count": 5, "interval": 0.056, "jitter": 0.08,
+               "vary": {"pitch_semitones": 0.6, "effort": 0.1},
+               "body": [{"ref": "honk"}]}]},
+    {"type": "noise", "kind": "hiss", "gap": 0.25, "duration": 0.45,
+     "effort": {"points": [[0, 0], [0.1, 1], [0.7, 0.8], [1, 0]], "curve": "smooth"}},
+    {"type": "silence", "duration": 0.15}
+  ]
+}

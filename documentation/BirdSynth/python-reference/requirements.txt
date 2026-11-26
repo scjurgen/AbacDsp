@@ -1,0 +1,13 @@
+# Pinned to the versions the reference was verified with (nature-sounds 233c072), so the
+# golden renders stay reproducible.
+# Runtime
+numpy==2.5.5
+scipy==1.18.1
+# Optional acceleration of the per-sample loops (oscillator, waveguide, filters).
+# birdsynth falls back to plain Python loops when numba is missing (much slower).
+numba==0.68.1
+
+# Development, verification plots, spectrograms
+matplotlib==3.11.2
+pytest==9.2.0
+ruff==0.17.6

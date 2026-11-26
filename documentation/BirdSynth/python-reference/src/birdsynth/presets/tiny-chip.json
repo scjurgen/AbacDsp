@@ -1,0 +1,24 @@
+{
+  "description": "Tiny 6 g bird: very high, thin, fast see-saw notes and a closing flourish (goldcrest-like scale)",
+  "format": {"sample_rate": 96000, "bit_depth": 24},
+  "seed": 11,
+  "units": {"time": "relative", "pitch": "relative"},
+  "bird": {"mass_kg": 0.006, "syrinx": {"turbulence": 0.02}},
+  "library": {
+    "see": {"type": "syllable", "duration": 0.075, "tonality": 0.9,
+            "pitch": {"points": [[0, 0.98], [0.35, 1.12], [1, 1.04]], "curve": "smooth"}},
+    "saw": {"type": "syllable", "duration": 0.06, "tonality": 0.9,
+            "pitch": {"points": [[0, 1.08], [0.5, 1.0], [1, 0.94]], "curve": "smooth"}}
+  },
+  "sequence": [
+    {"type": "repeat", "count": 5, "interval": 0.21, "accelerando": 0.96, "effort_step": 1.05,
+     "vary": {"pitch_semitones": 0.15, "effort": 0.08},
+     "body": [{"ref": "see"}, {"ref": "saw", "gap": 0.04}]},
+    {"type": "syllable", "gap": 0.06, "duration": 0.09, "tonality": 0.75,
+     "pitch": {"points": [[0, 1.2], [0.4, 0.9], [1, 1.1]], "curve": "smooth"}, "fm": {"rate_hz": 60, "depth_semitones": 1.5}},
+    {"type": "syllable", "gap": 0.02, "duration": 0.07, "tonality": 0.8,
+     "pitch": {"points": [[0, 1.15], [1, 0.62]], "curve": "exp"}},
+    {"type": "beak", "kind": "click", "gap": 0.03},
+    {"type": "silence", "duration": 0.4}
+  ]
+}
