@@ -13,6 +13,14 @@ Do not use conversational filler, validation, or sycophantic phrases like 'good 
 
 **Never** launch agents in this project.
 
+## Showing edits in the IDE
+
+After editing code, open each changed file in CLion with the `open_file_in_editor` tool of the CLion MCP
+server (projectPath is the abacdsp root), so the author can review the change with the IDE diff.
+
+- Only when at most 10 files changed. For more, list the changed files in the reply instead.
+- Open source, header, test and documentation files. Skip generated and build files.
+- Open the files after the last edit of the change, not after every single edit.
 
 ## Project Overview
 
