@@ -18,6 +18,8 @@ add_executable(TractExplore TractExplore.cpp)
 target_include_directories(TractExplore PRIVATE ../../examples/birdsynth/src/impl)
 add_executable(SourcesExplore SourcesExplore.cpp)
 target_include_directories(SourcesExplore PRIVATE ../../examples/birdsynth/src/impl)
+add_executable(EngineExplore EngineExplore.cpp)
+target_include_directories(EngineExplore PRIVATE ../../examples/birdsynth/src/impl)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)

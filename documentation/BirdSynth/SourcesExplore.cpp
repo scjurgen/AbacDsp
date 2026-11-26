@@ -11,6 +11,7 @@
 
 #include "BeakPercussion.h"
 #include "BirdSources.h"
+#include "CrowPreset.h"
 
 namespace
 {
@@ -45,12 +46,7 @@ constexpr int kRuns{20};
 
 [[nodiscard]] SyllableSpec caw()
 {
-    SyllableSpec s{};
-    s.duration = 0.24f;
-    s.common.tonality = BirdCurve{0.15f};
-    s.common.effort = curve({{0.f, 0.f}, {0.08f, 1.f}, {0.5f, 0.95f}, {0.85f, 0.7f}, {1.f, 0.f}}, CurveShape::Smooth);
-    s.common.pitch = curve({{0.f, 0.29f}, {0.15f, 0.322f}, {0.35f, 0.318f}, {1.f, 0.25f}}, CurveShape::Smooth);
-    return s;
+    return cawSyllable();
 }
 
 [[nodiscard]] SyllableSpec amSyllable()

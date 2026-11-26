@@ -14,9 +14,9 @@ recordings.
   the preset-against-recording report (`compare_reference.py`).
 - `SyrinxCalibrate.cpp`, `generate-calibration.sh`: the calibration table of the C++
   syrinx, see [C++ syrinx](#c-syrinx).
-- `SyrinxExplore.cpp`, `TractExplore.cpp`, `generate.sh`: the verification charts of the
-  C++ syrinx and tract and their comparison with the Python reference; data and WAVs go to
-  `generated/` (gitignored).
+- `SyrinxExplore.cpp`, `TractExplore.cpp`, `SourcesExplore.cpp`, `EngineExplore.cpp`,
+  `generate.sh`: the verification charts of the C++ port and its comparison with the
+  Python reference; data and WAVs go to `generated/` (gitignored).
 - `fit_absorption.py`: the air absorption table of the example, see
   [C++ tract](#c-tract).
 
@@ -211,6 +211,41 @@ within 0.7 to 0.9 dB, the hiss within 1.7 dB (the band-pass approximation).
 ![sources against Python](sources_waveforms.png)
 
 ![noisy sources and percussion against Python](sources_spectra.png)
+
+## C++ engine
+
+`BirdEngine.h` plays one bird at the plugin's 48 kHz, sample-accurate and without
+allocation in `processBlock()`:
+
+- Two `UpDownSampler`s at 4x run on silence: one around the sources, control tracks and
+  tract, one around the percussion. They have the same latency, so the eq (48 kHz) acts on
+  the tract only and the percussion still lines up with it, as in Python.
+- After them: DC high-pass (min(20 Hz, 0.3 base frequency)), the bird's trim instead of
+  the Python normalization, air absorption, constant-power pan and the reverb send, mixed
+  as (1 - mix) dry plus mix wet as in Python.
+- `BirdEnvironment.h`: open, forest, reed bed and cave as a 16-line `FdnTankGlide` each
+  (decay from the Python mid-band RT60, damping for the faster high band, room size), the
+  wet gain calibrated to unit impulse-response energy as the Python impulse response is.
+  It sounds different from the Python convolution; the golden comparison will compare
+  RT60 and band energy only.
+- Events carry absolute output samples and start at four times that sample internally. A
+  new bird (prepared off the audio thread with its eq) takes effect when the next element
+  is due or the bird is silent.
+
+`generate.sh` exports the expanded timeline of the crow-caw preset from Python
+(`compare_engine.py export`), plays it through the engine (`EngineExplore.cpp`, with the
+crow from `CrowPreset.h`) and compares the renders after aligning them:
+
+- latency 140 samples (2.9 ms), onsets within 2.5 ms, durations equal;
+- mean spectrum of the caws within 3.2 dB from 500 Hz to 10 kHz;
+- median f0 per caw within 28 cents. The roughness makes the pitch wander randomly, and
+  Python differs from itself by up to 23 cents with other seeds, so this is the spread of
+  the model, not a difference of the port.
+
+The same program measures the load: four overlapping caws, a clatter every second, a hiss,
+forest reverb and 40 m distance take 10.8 % of one core at 48 kHz.
+
+![crow-caw through the engine against Python](engine_crow.png)
 
 ## Reference analysis
 

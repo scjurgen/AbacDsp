@@ -45,3 +45,8 @@ cmake --build "$BUILD_DIR" --target SourcesExplore
 "$BUILD_DIR/documentation/BirdSynth/SourcesExplore" "$DATA_DIR"
 "$PY" "$SCRIPT_DIR/compare_sources.py" "$DATA_DIR" "$SCRIPT_DIR/sources_waveforms.png" \
     "$SCRIPT_DIR/sources_spectra.png"
+
+cmake --build "$BUILD_DIR" --target EngineExplore
+"$PY" "$SCRIPT_DIR/compare_engine.py" export "$DATA_DIR"
+"$BUILD_DIR/documentation/BirdSynth/EngineExplore" "$DATA_DIR/engine_crow_events.txt" "$DATA_DIR"
+"$PY" "$SCRIPT_DIR/compare_engine.py" compare "$DATA_DIR" "$SCRIPT_DIR/engine_crow.png"
