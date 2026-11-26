@@ -101,6 +101,16 @@ if(PACKAGE_TESTS)
     if(TARGET unit_tests AND TARGET JuceStandaloneGeneratorTests)
         add_dependencies(unit_tests JuceStandaloneGeneratorTests)
     endif()
+    foreach(
+        BIRDSYNTH_TARGET
+        BirdsynthEngineTests
+        BirdsynthScriptTests
+        BirdRenderCli
+    )
+        if(TARGET unit_tests AND TARGET ${BIRDSYNTH_TARGET})
+            add_dependencies(unit_tests ${BIRDSYNTH_TARGET})
+        endif()
+    endforeach()
 endif()
 
 option(EXPLORE_STUFF "Explore" OFF)

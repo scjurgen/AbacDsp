@@ -247,6 +247,24 @@ forest reverb and 40 m distance take 10.8 % of one core at 48 kHz.
 
 ![crow-caw through the engine against Python](engine_crow.png)
 
+## Scripts and presets
+
+The example is driven by Lua scripts (API in `examples/birdsynth/README.md`, section
+Scripting). `json_to_lua.py` converts the JSON presets into
+`examples/birdsynth/base-scripts/<preset>.lua`: `DefineBird` from the score's bird and units,
+one definition per distinct element after resolving the library references, and the sequence
+as `birdtalk` items. `birdtalk.lua` expands a sequence with the rules of `compose._expand`;
+for an unrandomized timeline the onsets, pitch, effort and gain of every element equal the
+Python expansion (`BirdTalk_tests.cpp`).
+
+`render_presets.py` (python-reference venv) renders every preset with Python and with
+`BirdRenderCli` at 48 kHz, same seed, environment, length and peak normalization, into
+`generated/presets/`. The random streams differ (numpy against xoshiro256** and Lua's own),
+so the renders are compared by ear and by statistics: the energy envelopes in 10 ms frames
+correlate from 0.76 (stork-clatter, random hit times) to 1.00, the first frame above -30 dB
+comes within 10 ms (40 ms for the slow onset of giant-3m), and the share of frames above
+-30 dB differs by at most 0.01.
+
 ## Reference analysis
 
 Recordings are not part of the repository and never become part of it: no recordings,

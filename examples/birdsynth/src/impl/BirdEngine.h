@@ -47,14 +47,13 @@ class BirdVoiceProcessor
 {
   public:
     BirdVoiceProcessor(const float internalRate, const size_t factor, const BirdContext& context,
-                       const SyllableLibrary& library, const uint64_t seed) noexcept
+                       const SyllableLibrary& library) noexcept
         : m_factor{factor}
         , m_context{context}
         , m_library{library}
         , m_bank{internalRate}
         , m_tracks{internalRate}
         , m_tract{internalRate}
-        , m_random{seed}
     {
     }
 
@@ -68,6 +67,11 @@ class BirdVoiceProcessor
     {
         m_tract.reset();
         m_tracks.reset();
+        m_queue.clear();
+    }
+
+    void clearQueue() noexcept
+    {
         m_queue.clear();
     }
 
@@ -108,7 +112,7 @@ class BirdVoiceProcessor
                 return;
             }
             const auto event = m_queue.popDue(UINT64_MAX);
-            const uint64_t seed{m_random.next()};
+            const uint64_t seed{event->seed.value_or(0)};
             if (const auto* ref = std::get_if<SyllableRef>(&event->element))
             {
                 if (ref->index < m_library.size())
@@ -130,7 +134,6 @@ class BirdVoiceProcessor
     SourceBank m_bank;
     ControlTracks m_tracks;
     BirdTract m_tract;
-    AbacDsp::Random m_random;
     uint64_t m_internal{0};
 };
 
@@ -138,12 +141,10 @@ class BirdVoiceProcessor
 class BirdPercussionProcessor
 {
   public:
-    BirdPercussionProcessor(const float internalRate, const size_t factor, const BirdContext& context,
-                            const uint64_t seed) noexcept
+    BirdPercussionProcessor(const float internalRate, const size_t factor, const BirdContext& context) noexcept
         : m_factor{factor}
         , m_context{context}
         , m_bank{internalRate}
-        , m_random{seed}
     {
     }
 
@@ -173,7 +174,7 @@ class BirdPercussionProcessor
                     break;
                 }
                 const auto event = m_queue.popDue(UINT64_MAX);
-                const uint64_t seed{m_random.next()};
+                const uint64_t seed{event->seed.value_or(0)};
                 if (const auto* beak = std::get_if<BeakSpec>(&event->element))
                 {
                     m_bank.start(*beak, m_context, event->modifiers, seed);
@@ -189,7 +190,6 @@ class BirdPercussionProcessor
     const BirdContext& m_context;
     BirdEventQueue<64> m_queue{};
     PercussionBank m_bank;
-    AbacDsp::Random m_random;
     uint64_t m_internal{0};
 };
 
@@ -238,8 +238,8 @@ class BirdEngine
     BirdEngine(const float sampleRate, const size_t maxBlockSize, const uint64_t seed = 1)
         : m_sampleRate{sampleRate}
         , m_maxBlockSize{std::max<size_t>(maxBlockSize, 1)}
-        , m_voice{m_maxBlockSize, internalRate(), kOversampling, m_context, m_library, seed}
-        , m_percussion{m_maxBlockSize, internalRate(), kOversampling, m_context, seed + 1}
+        , m_voice{m_maxBlockSize, internalRate(), kOversampling, m_context, m_library}
+        , m_percussion{m_maxBlockSize, internalRate(), kOversampling, m_context}
         , m_air{}
         , m_reverb{sampleRate}
         , m_silence(m_maxBlockSize, 0.f)
@@ -249,6 +249,7 @@ class BirdEngine
         , m_panRight{sampleRate, 1.f / std::numbers::sqrt2_v<float>}
         , m_dryGain{sampleRate, 1.f, 0.05f}
         , m_level{sampleRate, 1.f}
+        , m_random{seed}
     {
         m_context.internalRate = internalRate();
         m_context.outputRate = sampleRate;
@@ -290,10 +291,21 @@ class BirdEngine
     }
 
     /// false when the queue of that element kind is full.
-    [[nodiscard]] bool push(const BirdEvent& event) noexcept
+    [[nodiscard]] bool push(BirdEvent event) noexcept
     {
+        if (!event.seed)
+        {
+            event.seed = m_random.next();
+        }
         return std::holds_alternative<BeakSpec>(event.element) ? m_percussion.processor().push(event)
                                                                : m_voice.processor().push(event);
+    }
+
+    /// Drops the events that have not started yet; sounding elements play on.
+    void clearQueued() noexcept
+    {
+        m_voice.processor().clearQueue();
+        m_percussion.processor().reset();
     }
 
     [[nodiscard]] uint64_t position() const noexcept
@@ -418,4 +430,5 @@ class BirdEngine
     PreparedBird m_pending{};
     bool m_hasPending{false};
     uint64_t m_position{0};
+    AbacDsp::Random m_random;
 };

@@ -95,6 +95,24 @@ struct HitTimes
     return times;
 }
 
+/// The hit times of one occurrence of a beak element, with its time unit and duration modifier applied.
+[[nodiscard]] inline HitTimes beakTrainTimes(const BeakSpec& spec, const BirdContext& ctx, const ElementModifiers& mods,
+                                             AbacDsp::Random& random) noexcept
+{
+    const float tf{ctx.timeFactor(spec.timeUnit)};
+    const float duration{spec.duration ? *spec.duration * tf * mods.durationMult : 0.f};
+    return beakHitTimes(spec, tf != 1.f ? ctx.bird.timeScale : 1.f, duration, random);
+}
+
+/// Onset of the last hit (s) of the occurrence that PercussionSlot::start() plays with the same seed.
+[[nodiscard]] inline float beakTrainSeconds(const BeakSpec& spec, const BirdContext& ctx, const ElementModifiers& mods,
+                                            const uint64_t seed) noexcept
+{
+    AbacDsp::Random random{seed};
+    const auto times = beakTrainTimes(spec, ctx, mods, random);
+    return times.seconds[times.count - 1];
+}
+
 /**
  * One hit of the beak: five decaying modes of the keratin-covered mandibles (ratios 1, 1.71, 2.63, 3.89, 5.3, faster
  * decay for higher modes) at the bird's mode frequency, detuned per hit and alternating between two mandible
@@ -208,9 +226,7 @@ class PercussionSlot
         m_bird = ctx.bird;
         m_kind = spec.kind;
         m_strengths = spec.strength;
-        const float tf{ctx.timeFactor(spec.timeUnit)};
-        const float duration{spec.duration ? *spec.duration * tf * mods.durationMult : 0.f};
-        m_times = beakHitTimes(spec, tf != 1.f ? ctx.bird.timeScale : 1.f, duration, m_random);
+        m_times = beakTrainTimes(spec, ctx, mods, m_random);
         m_nextHit = 0;
         m_sample = 0;
         for (auto& voice : m_voices)

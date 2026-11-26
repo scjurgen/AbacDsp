@@ -1,0 +1,54 @@
+{
+  "name": "birdsynth",
+  "plugintype": "InstrumentPlugin",
+  "lookAndFeel": "LookAndFeel.h",
+  "boxy": "boxy",
+  "plugintype-see-also": "http://lv2plug.in/ns/lv2core#InstrumentPlugin",
+  "description": [
+    "Lua-scripted bird voice: a syrinx model, vocal tract and beak percussion, sung by a script."
+  ],
+  "patches": true,
+  "use-lua": true,
+  "host_transport": true,
+  "ports-control": [
+    {"short": "PLAY", "type": "switch", "display": "Play", "symbol": "playStop", "default": 0},
+    {"short": "SEED", "type": "dial", "display": "Seed", "symbol": "seed", "default": 1, "range": [1, 9999, 1, 1, false], "precision": 0, "unit": ""},
+    {"short": "MASS", "type": "dial", "display": "Mass", "symbol": "massFactor", "default": 1, "range": [0.25, 4, 0.01, 0.4307, false], "precision": 2, "unit": "x"},
+    {"short": "DIST", "type": "dial", "display": "Distance", "symbol": "distance", "default": 10, "range": [1, 200, 0.1, 0.4, false], "precision": 1, "unit": "m"},
+    {"short": "ENV", "type": "drop", "display": "Environment", "symbol": "environment", "default": 2, "signed": false,
+      "listitems": ["none", "open", "forest", "reed bed", "cave"]},
+    {"short": "REV", "type": "dial", "display": "Reverb", "symbol": "reverbMix", "default": 30, "range": [0, 100, 1, 1, false], "precision": 0, "unit": "%"},
+    {"short": "PAN", "type": "dial", "display": "Pan", "symbol": "pan", "default": 0, "range": [-100, 100, 1, 1, false], "precision": 0, "unit": "%"},
+    {"short": "VOL", "type": "dial", "display": "Level", "symbol": "vol", "default": 0, "range": [-60, 12, 0.1, 1, false], "precision": 1, "unit": "dB"},
+    {"short": "CPU", "type": "gauge", "gaugetype": "cpuload", "display": "CPU", "symbol": "cpu", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
+    {"short": "LVL", "type": "gauge", "gaugetype": "levels", "display": "Levels", "symbol": "level", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
+    {"short": "FFT", "type": "gauge", "gaugetype": "spectrogram", "display": "Spectrogram", "symbol": "spectrogram"},
+    {"short": "LUACTL", "type": "luacontrolarea", "display": "Lua Controls", "symbol": "luaControls"}
+  ],
+  "layout": {
+    "WINDOW_WIDTH": "1200",
+    "WINDOW_HEIGHT": "800",
+    "type": "=3",
+    "composition": "R=(1:2:2) A1=(PLAY, SEED, VOL, PAN, CPU*200, LVL*500) A2=(MASS, DIST, ENV, REV, FFT*600) A3=(LUACTL)"
+  },
+  "performance-page": {
+    "type": "=",
+    "composition": "R=(1:2) A1=(PLAY, MASS, DIST, REV, LVL*500) A2=(LUACTL)"
+  },
+  "processor_forwards": [
+    {"name": "hasScriptError", "type": "bool"},
+    {"name": "scriptErrorMessage", "call": "scriptError", "type": "std::string"},
+    {"name": "getScriptSkeleton", "call": "scriptSkeleton", "type": "std::string"},
+    {"name": "getLuaUiParamSlots", "call": "uiParamSlots", "type": "BirdScriptEngine::UiParamSlots"}
+  ],
+  "extra_timer_callbacks": [
+    "pollScriptError();",
+    "if (processorRef.hasRunner()) { luaControlsLuaControlArea.refresh(toLuaControlDescriptors(processorRef.getLuaUiParamSlots()), valueTreeState); }"
+  ],
+  "extra_ui_includes": ["impl/LuaControlBridge.h"],
+  "CPP": {
+    "CLASS_NAME": "BirdsynthImpl<NumSamplesPerBlock>",
+    "INCLUDE_PEDAL": "impl/BirdsynthImpl.h",
+    "PROCMODE": "Stereo-Stereo"
+  }
+}

@@ -243,6 +243,23 @@ TEST(BirdEngineTest, SameSeedSameOutputOtherSeedOther)
     EXPECT_NE(run(4), run(5));
 }
 
+TEST(BirdEngineTest, EventSeedDecidesTheOccurrenceNotTheEngineSeed)
+{
+    BirdSpec rough{};
+    rough.syrinx.roughness = 0.2f;
+    const auto run = [&](const uint64_t engineSeed, const uint64_t eventSeed)
+    {
+        auto engine = makeEngine(rough, engineSeed);
+        engine->setSyllable(0, tone(1.f));
+        static_cast<void>(engine->push({10, SyllableRef{0}, {}, eventSeed}));
+        static_cast<void>(engine->push({20, steadyHiss(), {}, eventSeed + 1}));
+        static_cast<void>(engine->push({30, click(), {}, eventSeed + 2}));
+        return render(*engine, 0.3f).left;
+    };
+    EXPECT_EQ(run(4, 100), run(5, 100));
+    EXPECT_NE(run(4, 100), run(4, 200));
+}
+
 TEST(BirdEngineTest, NewBirdAppliesWhenTheNextElementStarts)
 {
     BirdSpec small{};

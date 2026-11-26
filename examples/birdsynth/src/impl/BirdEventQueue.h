@@ -16,12 +16,14 @@ struct SyllableRef
 
 using BirdElement = std::variant<SyllableRef, NoiseSpec, BeakSpec>;
 
-/// One element to start at an absolute output sample, with the modifiers of this occurrence.
+/// One element to start at an absolute output sample, with the modifiers of this occurrence. The seed decides all
+/// random parts of the occurrence (noise, beak hit times); BirdEngine::push() draws one when it is unset.
 struct BirdEvent
 {
     uint64_t startSample{0};
     BirdElement element{};
     ElementModifiers modifiers{};
+    std::optional<uint64_t> seed{};
 };
 
 /**

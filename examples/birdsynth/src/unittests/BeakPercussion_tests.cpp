@@ -133,6 +133,34 @@ TEST(PercussionSlotTest, HitsStartAtTheirTimesAndTheSlotEndsAfterTheLast)
     EXPECT_LT(out.size(), static_cast<size_t>(0.4f * ctx.bird.timeScale * kFs));
 }
 
+TEST(PercussionSlotTest, TrainSecondsIsTheLastHitTheSlotPlays)
+{
+    const auto ctx = crowContext();
+    const auto spec = train(6, 10.f, 0.3f);
+    for (const uint64_t seed : {3u, 4u, 5u})
+    {
+        const float last{beakTrainSeconds(spec, ctx, {}, seed)};
+        const auto out = play(spec, ctx, seed);
+        const auto i = static_cast<size_t>(last * kFs);
+        ASSERT_LT(i, out.size());
+        EXPECT_GT(std::abs(out[i]), 0.f) << seed;
+        EXPECT_LT(std::abs(out[i - 1]), 1e-3f) << seed;
+    }
+    EXPECT_NE(beakTrainSeconds(spec, ctx, {}, 3), beakTrainSeconds(spec, ctx, {}, 4));
+}
+
+TEST(PercussionSlotTest, TrainSecondsFollowsTheDurationModifier)
+{
+    const auto ctx = crowContext();
+    auto spec = train(6, 10.f, 0.f);
+    spec.duration = 0.5f;
+    spec.timeUnit = BirdUnit::Absolute;
+    ElementModifiers longer{};
+    longer.durationMult = 2.f;
+    EXPECT_NEAR(beakTrainSeconds(spec, ctx, {}, 1), 0.5f, 1e-5f);
+    EXPECT_NEAR(beakTrainSeconds(spec, ctx, longer, 1), 1.f, 1e-5f);
+}
+
 TEST(PercussionSlotTest, StrengthListShapesTheTrain)
 {
     const auto ctx = crowContext();
