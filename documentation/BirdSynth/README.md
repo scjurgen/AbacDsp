@@ -166,6 +166,52 @@ the air absorption with ISO 9613-1.
 
 ![tract against Python](tract_compare.png)
 
+## C++ sources and percussion
+
+What feeds the tract, also in `examples/birdsynth/src/impl/`, all at the internal 4x rate:
+
+- `BirdSources.h`: `SyllableSource` (syrinx with one or two halves, curves, fm and am,
+  turbulence, and the OEC and gape tracks), `NoiseSource` (hiss, breath, turbulent),
+  `SourceBank` (up to four elements at once, the oldest stolen with a 3 ms fade, the
+  newest writing the tracks) and `ControlTracks` (gaps and smoothing of the tracks).
+- `BirdNoise.h`: band-limited noise at unit RMS.
+- `BeakPercussion.h`: beak hits as decaying modes plus a contact burst, train timing,
+  pouch resonance, three percussion events at once.
+- `BirdEventQueue.h`: the elements scheduled by start sample.
+
+Where the Python reference looks at the whole element, the port decides when the element
+starts or follows causally:
+
+- The roughness cutoff and the DC block use the median and minimum f0 of the element,
+  taken from 257 points of its curves when it starts.
+- The turbulence follows the voiced signal relative to its peak. Python measures the peak
+  of the whole element; the port estimates it from the effort curve and a table of the
+  syrinx output peak over tonality, measured when the bank is built.
+- Band-limited noise is scaled to unit RMS from the energy of its filter's impulse
+  response, not from the noise of the element. The band-pass is a second-order high-pass
+  times a low-pass instead of a fourth-order Butterworth band-pass: same skirts, slightly
+  different corners.
+- Beak hits are normalized to their own peak by rendering each one into a buffer when it
+  starts.
+- The OEC and gape tracks hold the last OEC value in gaps (Python interpolates to the next
+  element) and are smoothed by two cascaded one-poles instead of one run forward and
+  backward: the same magnitude, a lag of about twice the time constant.
+- As in Python, a syllable's `gain_db` counts twice, as the element gain and as the
+  default gain of each half.
+
+`generate.sh` builds `SourcesExplore`; `compare_sources.py` renders the same elements in
+Python. Syllables without turbulence and roughness are deterministic and compared sample by
+sample: the crow caw within 1.1e-4 of its peak 0.57, a syllable with am within 3e-5, and
+one with two halves, fm and a -4 dB half within 6.5e-4 of its peak 1.1 (curves evaluated
+in float); the OEC and gape tracks agree to 1e-6. Noisy elements are compared by their mean
+spectrum over 20 renders (200 for the single clap, which varies a lot from hit to hit): the
+noisy caw, the two halves with turbulence, the stork clatter with pouch and the clap
+within 0.7 to 0.9 dB, the hiss within 1.7 dB (the band-pass approximation).
+
+![sources against Python](sources_waveforms.png)
+
+![noisy sources and percussion against Python](sources_spectra.png)
+
 ## Reference analysis
 
 Recordings are not part of the repository and never become part of it: no recordings,

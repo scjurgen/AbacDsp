@@ -215,6 +215,15 @@ struct BeakSpec
     float gainDb{0.f};
 };
 
+/// How one occurrence of an element differs from its definition (the modifiers of the Python timeline).
+struct ElementModifiers
+{
+    float pitchMult{1.f};
+    float effortMult{1.f};
+    float durationMult{1.f};
+    float gain{1.f};
+};
+
 /// Python's DEFAULT_EFFORT and DEFAULT_TONALITY.
 [[nodiscard]] inline BirdCurve defaultEffortCurve() noexcept
 {

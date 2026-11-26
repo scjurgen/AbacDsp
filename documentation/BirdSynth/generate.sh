@@ -40,3 +40,8 @@ PY="$VENV/bin/python"
 cmake --build "$BUILD_DIR" --target TractExplore
 "$BUILD_DIR/documentation/BirdSynth/TractExplore" "$DATA_DIR"
 "$PY" "$SCRIPT_DIR/compare_tract.py" "$DATA_DIR" "$SCRIPT_DIR/tract_compare.png"
+
+cmake --build "$BUILD_DIR" --target SourcesExplore
+"$BUILD_DIR/documentation/BirdSynth/SourcesExplore" "$DATA_DIR"
+"$PY" "$SCRIPT_DIR/compare_sources.py" "$DATA_DIR" "$SCRIPT_DIR/sources_waveforms.png" \
+    "$SCRIPT_DIR/sources_spectra.png"
