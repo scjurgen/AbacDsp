@@ -136,3 +136,37 @@ TEST(BirdScalingTest, MatchesThePythonReference)
     EXPECT_NEAR(g.tracheaLengthM, 1.77723435f, 1e-5f);
     EXPECT_NEAR(g.beakModeHz, 959.69155f, 1e-3f);
 }
+
+TEST(BirdScalingTest, BendScalesTheMass)
+{
+    BirdSpec spec{};
+    spec.massKg = 0.5f;
+    const auto plain = resolveBird(spec);
+    const auto bent = resolveBird(bendBirdSpec(spec, 2.f));
+    EXPECT_FLOAT_EQ(bent.massKg, 1.f);
+    EXPECT_NEAR(bent.baseFrequencyHz / plain.baseFrequencyHz, std::pow(2.f, BirdScaling::kFrequencyExponent), 1e-5f);
+    EXPECT_NEAR(bent.timeScale / plain.timeScale, std::pow(2.f, BirdScaling::kTimeExponent), 1e-5f);
+    EXPECT_NEAR(bent.tracheaLengthM / plain.tracheaLengthM, std::pow(2.f, BirdScaling::kTracheaExponent), 1e-5f);
+    EXPECT_NEAR(bent.beakLengthM / plain.beakLengthM, std::cbrt(2.f), 1e-5f);
+}
+
+TEST(BirdScalingTest, BendScalesExplicitOverridesLikeTheirLaw)
+{
+    BirdSpec spec{};
+    spec.massKg = 0.5f;
+    spec.baseFrequencyHz = 1000.f;
+    spec.timeScale = 2.f;
+    spec.tract.tracheaLengthM = 0.4f;
+    spec.beak.lengthM = 0.19f;
+    spec.beak.resonanceHz = 900.f;
+    spec.beak.modeHz = 1700.f;
+    const auto bentSpec = bendBirdSpec(spec, 8.f);
+    const auto bent = resolveBird(bentSpec);
+    EXPECT_NEAR(bent.baseFrequencyHz, 1000.f * std::pow(8.f, BirdScaling::kFrequencyExponent), 1e-2f);
+    EXPECT_NEAR(bent.timeScale, 2.f * std::pow(8.f, BirdScaling::kTimeExponent), 1e-5f);
+    EXPECT_NEAR(bent.tracheaLengthM, 0.4f * std::pow(8.f, BirdScaling::kTracheaExponent), 1e-5f);
+    EXPECT_NEAR(bent.beakLengthM, 0.38f, 1e-5f);
+    EXPECT_NEAR(bent.beakResonanceHz, 450.f, 1e-2f);
+    EXPECT_NEAR(bent.beakModeHz, 1700.f / std::sqrt(2.f), 1e-2f);
+    EXPECT_FLOAT_EQ(resolveBird(bendBirdSpec(spec, 1.f)).baseFrequencyHz, 1000.f);
+}

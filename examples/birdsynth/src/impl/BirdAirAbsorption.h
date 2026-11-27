@@ -1,8 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 #include "BirdAirAbsorption_generated.h"
 #include "Filters/Biquad.h"
@@ -66,7 +68,7 @@ class BirdAirAbsorption
         if (++m_count == kUpdateInterval)
         {
             m_count = 0;
-            if (m_distance != m_target)
+            if (std::bit_cast<uint32_t>(m_distance) != std::bit_cast<uint32_t>(m_target))
             {
                 m_distance += static_cast<float>(kUpdateInterval) * m_glide * (m_target - m_distance);
                 m_distance = std::abs(m_target - m_distance) < 1e-3f ? m_target : m_distance;

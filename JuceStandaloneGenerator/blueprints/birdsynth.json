@@ -18,6 +18,9 @@
     {"short": "ENV", "type": "drop", "display": "Environment", "symbol": "environment", "default": 2, "signed": false,
       "listitems": ["none", "open", "forest", "reed bed", "cave"]},
     {"short": "REV", "type": "dial", "display": "Reverb", "symbol": "reverbMix", "default": 30, "range": [0, 100, 1, 1, false], "precision": 0, "unit": "%"},
+    {"short": "RSIZE", "type": "dial", "display": "Size", "symbol": "reverbSize", "default": 1, "range": [0.1, 10, 0.01, 0.289, false], "precision": 2, "unit": "x"},
+    {"short": "RDEC", "type": "dial", "display": "Decay", "symbol": "reverbDecay", "default": 1, "range": [0.1, 10, 0.01, 0.289, false], "precision": 2, "unit": "x"},
+    {"short": "RTONE", "type": "dial", "display": "Tone", "symbol": "reverbTone", "default": 0, "range": [-3, 3, 0.01, 1, false], "precision": 2, "unit": "oct"},
     {"short": "PAN", "type": "dial", "display": "Pan", "symbol": "pan", "default": 0, "range": [-100, 100, 1, 1, false], "precision": 0, "unit": "%"},
     {"short": "VOL", "type": "dial", "display": "Level", "symbol": "vol", "default": 0, "range": [-60, 12, 0.1, 1, false], "precision": 1, "unit": "dB"},
     {"short": "CPU", "type": "gauge", "gaugetype": "cpuload", "display": "CPU", "symbol": "cpu", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
@@ -29,7 +32,7 @@
     "WINDOW_WIDTH": "1200",
     "WINDOW_HEIGHT": "800",
     "type": "=3",
-    "composition": "R=(1:2:2) A1=(PLAY, SEED, VOL, PAN, CPU*200, LVL*500) A2=(MASS, DIST, ENV, REV, FFT*600) A3=(LUACTL)"
+    "composition": "R=(1:2:2) A1=(PLAY, SEED, VOL, PAN, CPU*200, LVL*500) A2=(MASS, DIST, ENV, REV, RSIZE, RDEC, RTONE, FFT*600) A3=(LUACTL)"
   },
   "performance-page": {
     "type": "=",

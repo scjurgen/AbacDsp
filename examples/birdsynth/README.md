@@ -13,14 +13,21 @@ The engine runs at 48 kHz; the sources, the tract and the percussion run 4x over
 
 | Control | Range | Description |
 |---|---|---|
-| Play | on / off | Fires `OnStart` / `OnStop`; on start the random streams restart from Seed |
+| Play | on / off | Fires `OnStart` / `OnStop`; on start the random streams restart from Seed; a script loaded while playing starts at once |
 | Seed | 1 - 9999 | Seed of `math.random` and of every element's noise and beak timing |
-| Mass | 0.25 - 4 x | Bends the body mass of the scripted bird: pitch, timing, trachea and beak follow |
-| Distance | 1 - 200 m | Air absorption (high frequencies fall off with distance) |
+| Mass | 0.25 - 4 x | Bends the body mass of the scripted bird: pitch, timing, trachea and beak follow (explicit sizes in `DefineBird` too); a change reaches the sound at the next element |
+| Distance | 1 - 200 m | Air absorption (high frequencies fall off with distance); the direct sound falls as 10 m / distance against the reverb, at constant power |
 | Environment | none, open, forest, reed bed, cave | Reverb of the surroundings |
-| Reverb | 0 - 100 % | Wet share of the reverb, mixed as (1 - mix) dry plus mix wet |
+| Reverb | 0 - 100 % | Wet share of the reverb at 10 m, mixed as (1 - mix) dry plus mix wet |
+| Size | 0.1 - 10 x | Room size of the environment's reverb; the wet level stays the same |
+| Decay | 0.1 - 10 x | RT60 of the environment's reverb; the wet level stays the same |
+| Tone | -3 - 3 oct | Shifts the reverb's damping cutoff: darker or brighter tail |
 | Pan | -100 - 100 % | Constant-power pan of the dry bird |
 | Level | -60 - 12 dB | Output level |
+
+The factory patches are the Python reference presets (seed, distance, environment and mix of
+the score; dry at 1 m where the score has no environment) and Crow Bouts. They are generated
+with the preset scripts by `documentation/BirdSynth/json_to_lua.py`.
 
 ## Scripting
 

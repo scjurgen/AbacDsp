@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <numbers>
 #include <span>
 
@@ -51,7 +53,7 @@ class OecResonator
         {
             return in;
         }
-        if (centerHz != m_lastCenter)
+        if (std::bit_cast<uint32_t>(centerHz) != std::bit_cast<uint32_t>(m_lastCenter))
         {
             setSvf(m_svf, m_sampleRate, centerHz, m_q);
             m_lastCenter = centerHz;
@@ -167,7 +169,7 @@ class BeakRadiator
 
     [[nodiscard]] float step(const float in, const float gape) noexcept
     {
-        if (gape != m_lastGape)
+        if (std::bit_cast<uint32_t>(gape) != std::bit_cast<uint32_t>(m_lastGape))
         {
             setSvf(m_lowPass, m_sampleRate, cutoffHz(gape, m_resonanceHz), 0.9f);
             m_lastGape = gape;

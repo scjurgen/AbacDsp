@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <numbers>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -226,14 +227,31 @@ class Glide
  * around the sources, control tracks and tract, one around the percussion, so the eq (512-tap minimum-phase FIR,
  * 48 kHz) acts on the tract only, as in Python. Both have the same latency, so the two stay aligned. Then a DC
  * high-pass (min(20 Hz, 0.3 base frequency)), the bird's trim, air absorption, constant-power pan and the reverb
- * send mixed as (1 - mix) dry + mix wet. A new bird takes effect when the next element is due or the bird is silent.
- * Events carry absolute output samples; one due earlier than now starts at once.
+ * send mixed as (1 - mix) dry + mix wet at the reference distance; farther the dry falls as 1 / distance against the
+ * wet at constant total power (distanceBalance). A new bird takes effect when the next element is due or the bird is
+ * silent. Events carry absolute output samples; one due earlier than now starts at once.
  */
 class BirdEngine
 {
   public:
     static constexpr size_t kOversampling{4};
     static constexpr size_t kInternalFrame{64};
+    static constexpr float kReferenceDistanceM{10.f};
+    static constexpr float kMinDistanceM{1.f};
+
+    /// Dry and wet gain for a mix at a distance (at least 1 m): (1 - mix) r0 / r against mix, scaled to the power at r0.
+    [[nodiscard]] static std::pair<float, float> distanceBalance(const float mix, const float meters) noexcept
+    {
+        const float dry{(1.f - mix) * kReferenceDistanceM / std::max(meters, kMinDistanceM)};
+        const float wet{mix};
+        const float power{dry * dry + wet * wet};
+        if (power <= 0.f)
+        {
+            return {0.f, 0.f};
+        }
+        const float scale{std::sqrt(((1.f - mix) * (1.f - mix) + mix * mix) / power)};
+        return {scale * dry, scale * wet};
+    }
 
     BirdEngine(const float sampleRate, const size_t maxBlockSize, const uint64_t seed = 1)
         : m_sampleRate{sampleRate}
@@ -248,6 +266,7 @@ class BirdEngine
         , m_panLeft{sampleRate, 1.f / std::numbers::sqrt2_v<float>}
         , m_panRight{sampleRate, 1.f / std::numbers::sqrt2_v<float>}
         , m_dryGain{sampleRate, 1.f, 0.05f}
+        , m_wetGain{sampleRate, 0.f, 0.05f}
         , m_level{sampleRate, 1.f}
         , m_random{seed}
     {
@@ -316,6 +335,8 @@ class BirdEngine
     void setDistance(const float meters) noexcept
     {
         m_air.setDistance(meters);
+        m_distance = meters;
+        updateBalance();
     }
 
     void setPan(const float pan) noexcept
@@ -328,13 +349,18 @@ class BirdEngine
     void setEnvironment(const BirdEnvironment environment) noexcept
     {
         m_reverb.setEnvironment(environment);
-        updateDryGain();
+        updateBalance();
+    }
+
+    void setReverbShape(const ReverbShape& shape) noexcept
+    {
+        m_reverb.setShape(shape);
     }
 
     void setReverbMix(const float mix) noexcept
     {
         m_mix = std::clamp(mix, 0.f, 1.f);
-        updateDryGain();
+        updateBalance();
     }
 
     void setLevel(const float gain) noexcept
@@ -382,9 +408,12 @@ class BirdEngine
         }
     }
 
-    void updateDryGain() noexcept
+    void updateBalance() noexcept
     {
-        m_dryGain.set(m_reverb.environment() == BirdEnvironment::None ? 1.f : 1.f - m_mix);
+        const float mix{m_reverb.environment() == BirdEnvironment::None ? 0.f : m_mix};
+        const auto [dry, wet] = distanceBalance(mix, m_distance);
+        m_dryGain.set(dry);
+        m_wetGain.set(wet);
     }
 
     void processChunk(const std::span<float> left, const std::span<float> right) noexcept
@@ -399,7 +428,7 @@ class BirdEngine
             const float mixed{m_eq.step(m_voiceOut[i]) + m_percussionOut[i]};
             const float dry{m_air.step(m_trim * m_dc.singleStepHighPass(mixed))};
             const auto [wetLeft, wetRight] = m_reverb.step(dry);
-            const float wetMix{m_reverb.environment() == BirdEnvironment::None ? 0.f : m_mix};
+            const float wetMix{m_wetGain.step()};
             const float dryGain{m_dryGain.step()};
             const float level{m_level.step()};
             left[i] = level * (dryGain * m_panLeft.step() * dry + wetMix * wetLeft);
@@ -424,9 +453,11 @@ class BirdEngine
     Glide m_panLeft;
     Glide m_panRight;
     Glide m_dryGain;
+    Glide m_wetGain;
     Glide m_level;
     float m_trim{1.f};
     float m_mix{0.25f};
+    float m_distance{kReferenceDistanceM};
     PreparedBird m_pending{};
     bool m_hasPending{false};
     uint64_t m_position{0};

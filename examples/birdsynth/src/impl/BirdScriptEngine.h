@@ -18,6 +18,7 @@
 #include "BirdEngine.h"
 #include "BirdEventQueue.h"
 #include "BirdLuaSpec.h"
+#include "BirdScaling.h"
 #include "Numbers/Random.h"
 
 /// Receives what a script sings: BirdPlayer forwards to its BirdEngine, tests record.
@@ -147,6 +148,32 @@ class BirdScriptEngine : public LuaScriptEngineBase<BirdScriptEngine>
         return std::exchange(m_programChanged, false);
     }
 
+    /// Body mass factor of the next load (bendBirdSpec); setBentBird() changes it for the active program.
+    void setMassFactor(const float factor) noexcept
+    {
+        m_massFactor = factor;
+    }
+
+    [[nodiscard]] float massFactor() const noexcept
+    {
+        return m_massFactor;
+    }
+
+    /// Counts successful loads, so a bird prepared outside the caller's lock can tell it is stale.
+    [[nodiscard]] uint64_t generation() const noexcept
+    {
+        return m_generation;
+    }
+
+    /// Replaces the active bird by one prepared for factor; the syllables and queued events stay.
+    void setBentBird(float factor, const PreparedBird& prepared) noexcept;
+
+    /// True once after each setBentBird().
+    [[nodiscard]] bool takeBirdChange() noexcept
+    {
+        return std::exchange(m_birdChanged, false);
+    }
+
     [[nodiscard]] const BirdProgram& program() const noexcept
     {
         return *m_program;
@@ -203,8 +230,11 @@ class BirdScriptEngine : public LuaScriptEngineBase<BirdScriptEngine>
     AbacDsp::Random m_eventRandom{1};
     sol::protected_function m_randomSeedFn{};
     size_t m_dropped{0};
+    uint64_t m_generation{0};
+    float m_massFactor{1.f};
     bool m_loading{false};
     bool m_programChanged{false};
+    bool m_birdChanged{false};
 };
 
 inline const std::string BirdScriptEngine::kFullSkeletonScript =
@@ -243,18 +273,30 @@ inline bool BirdScriptEngine::load(const std::string_view source)
     {
         return false;
     }
-    m_pending->prepared = prepareBird(m_pending->bird.spec, m_pending->bird.pitchUnit, m_sampleRate);
+    m_pending->prepared =
+        prepareBird(bendBirdSpec(m_pending->bird.spec, m_massFactor), m_pending->bird.pitchUnit, m_sampleRate);
     std::swap(m_program, m_pending);
     m_context = context();
+    ++m_generation;
     m_programChanged = true;
+    m_birdChanged = false;
     return true;
+}
+
+inline void BirdScriptEngine::setBentBird(const float factor, const PreparedBird& prepared) noexcept
+{
+    m_massFactor = factor;
+    m_program->prepared = prepared;
+    m_context = context();
+    m_birdChanged = true;
 }
 
 inline BirdContext BirdScriptEngine::context() const noexcept
 {
     const BirdProgram& program{active()};
     BirdContext ctx{};
-    ctx.bird = m_loading ? resolveBird(program.bird.spec, program.bird.pitchUnit) : program.prepared.params;
+    ctx.bird = m_loading ? resolveBird(bendBirdSpec(program.bird.spec, m_massFactor), program.bird.pitchUnit)
+                         : program.prepared.params;
     ctx.timeUnit = program.bird.timeUnit;
     ctx.pitchUnit = program.bird.pitchUnit;
     ctx.outputRate = m_sampleRate;

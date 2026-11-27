@@ -99,9 +99,14 @@ struct Range
             return "table";
         case sol::type::function:
             return "function";
-        default:
+        case sol::type::none:
+        case sol::type::thread:
+        case sol::type::userdata:
+        case sol::type::lightuserdata:
+        case sol::type::poly:
             return "other";
     }
+    return "other";
 }
 
 [[nodiscard]] inline std::string joined(std::vector<std::string> names)

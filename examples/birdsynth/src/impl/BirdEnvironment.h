@@ -8,43 +8,8 @@
 #include <numbers>
 #include <utility>
 
-#include "Reverbs/FdnTankGlide.h"
-
-enum class BirdEnvironment
-{
-    None,
-    Open,
-    Forest,
-    ReedBed,
-    Cave
-};
-
-/// FDN settings standing in for the Python impulse responses (mid-band RT60, high-band damping, room size).
-struct ReverbSettings
-{
-    float decayMs{0.f};
-    float dampingHz{6000.f};
-    float minSizeM{2.f};
-    float maxSizeM{6.f};
-};
-
-[[nodiscard]] inline constexpr ReverbSettings reverbSettings(const BirdEnvironment environment) noexcept
-{
-    switch (environment)
-    {
-        case BirdEnvironment::None:
-            return {};
-        case BirdEnvironment::Open:
-            return {200.f, 3000.f, 2.f, 6.f};
-        case BirdEnvironment::Forest:
-            return {1100.f, 3000.f, 6.f, 20.f};
-        case BirdEnvironment::ReedBed:
-            return {450.f, 3000.f, 3.f, 10.f};
-        case BirdEnvironment::Cave:
-            return {2600.f, 6000.f, 10.f, 30.f};
-    }
-    return {};
-}
+#include "BirdReverbCalibration_generated.h"
+#include "BirdReverbSettings.h"
 
 /// Constant-power pan as in the Python reference: angle (pan + 1) pi / 4, left cos, right sin.
 [[nodiscard]] inline std::pair<float, float> panGains(const float pan) noexcept
@@ -53,20 +18,51 @@ struct ReverbSettings
     return {std::cos(angle), std::sin(angle)};
 }
 
+/// Wet energy in dB relative to shape 1x, interpolated in the measured table over log Size and log Decay.
+[[nodiscard]] inline float reverbShapeEnergyDb(const BirdEnvironment environment, const ReverbShape& shape) noexcept
+{
+    if (environment == BirdEnvironment::None)
+    {
+        return 0.f;
+    }
+    const auto& grid = kReverbEnergyDb[static_cast<size_t>(environment) - 1];
+    const float last{static_cast<float>(grid.size() - 1)};
+    const auto position = [last](const float factor)
+    {
+        const float range{std::log2(kReverbCalibrationMaxFactor / kReverbCalibrationMinFactor)};
+        return std::clamp(std::log2(factor / kReverbCalibrationMinFactor) / range * last, 0.f, last);
+    };
+    const float s{position(shape.size)};
+    const float d{position(shape.decay)};
+    const auto s0 = std::min(static_cast<size_t>(s), grid.size() - 2);
+    const auto d0 = std::min(static_cast<size_t>(d), grid.size() - 2);
+    const float fs{s - static_cast<float>(s0)};
+    const float fd{d - static_cast<float>(d0)};
+    const float low{std::lerp(grid[s0][d0], grid[s0][d0 + 1], fd)};
+    const float high{std::lerp(grid[s0 + 1][d0], grid[s0 + 1][d0 + 1], fd)};
+    return std::lerp(low, high, fs);
+}
+
 /**
- * The reverb send of a bird: a 16-line FdnTankGlide per environment setting, its even lines to the left and the odd
- * ones to the right (processBlockSplit, no cross-feed). The Python reference convolves with a synthetic impulse response of unit energy; here the wet
- * gain of every environment is calibrated to unit impulse-response energy when the reverb is built (heap, off the
- * audio thread). A change of environment glides the tank sizes and the wet gain (50 ms), so it does not click.
+ * The reverb send of a bird: a 32-line FdnTankGlide set from the environment and a ReverbShape, its even lines to the
+ * left and the odd ones to the right (processBlockSplit, no cross-feed), slightly modulated. The Python reference
+ * convolves with a synthetic impulse response of unit energy; here the wet gain of every environment is calibrated to
+ * unit impulse-response energy at shape 1x when the reverb is built (heap, off the audio thread), and other Size and
+ * Decay settings are compensated with the measured table, so the dials change the room, not the level. Tone is not
+ * compensated. A change of environment or shape glides the tank sizes and the wet gain (50 ms), so it does not click.
  */
 class BirdReverb
 {
   public:
+    /// About 2 cents peak pitch deviation on the fastest modulated line (FdnTankGlide spreads speeds up to 1.2x).
+    static constexpr float kModulationDepth{0.09f};
+    static constexpr float kModulationSpeedHz{0.3f};
+
     explicit BirdReverb(const float sampleRate)
         : m_tank{std::make_unique<Tank>(sampleRate)}
         , m_gainPole{std::exp(-1.f / (0.05f * sampleRate))}
     {
-        m_tank->setModulation(0.f, 0.f);
+        m_tank->setModulation(kModulationDepth, kModulationSpeedHz);
         for (const auto environment :
              {BirdEnvironment::Open, BirdEnvironment::Forest, BirdEnvironment::ReedBed, BirdEnvironment::Cave})
         {
@@ -77,11 +73,13 @@ class BirdReverb
     void setEnvironment(const BirdEnvironment environment) noexcept
     {
         m_environment = environment;
-        if (environment != BirdEnvironment::None)
-        {
-            configure(*m_tank, environment);
-        }
-        m_targetGain = m_calibration[static_cast<size_t>(environment)];
+        update();
+    }
+
+    void setShape(const ReverbShape& shape) noexcept
+    {
+        m_shape = shape;
+        update();
     }
 
     [[nodiscard]] BirdEnvironment environment() const noexcept
@@ -104,24 +102,24 @@ class BirdReverb
     }
 
   private:
-    /// Block size 1: one sample per call, so the host block size does not matter.
-    using Tank = AbacDsp::FdnTankGlide<8192, 16, 1>;
+    using Tank = BirdReverbTank;
 
-    static void configure(Tank& tank, const BirdEnvironment environment) noexcept
+    void update() noexcept
     {
-        const auto settings = reverbSettings(environment);
-        tank.setMinSize(settings.minSizeM);
-        tank.setMaxSize(settings.maxSizeM);
-        tank.setDecay(settings.decayMs);
-        tank.setDamping(settings.dampingHz);
+        if (m_environment != BirdEnvironment::None)
+        {
+            configureBirdReverb(*m_tank, m_environment, m_shape);
+        }
+        m_targetGain = m_calibration[static_cast<size_t>(m_environment)] *
+                       std::pow(10.f, -reverbShapeEnergyDb(m_environment, m_shape) / 20.f);
     }
 
     [[nodiscard]] static float calibrate(const BirdEnvironment environment, const float sampleRate)
     {
         const auto tank = std::make_unique<Tank>(sampleRate);
         tank->setModulation(0.f, 0.f);
-        configure(*tank, environment);
-        const auto length = static_cast<size_t>(3.f * reverbSettings(environment).decayMs / 1000.f * sampleRate);
+        configureBirdReverb(*tank, environment, ReverbShape{});
+        const auto length = static_cast<size_t>(birdReverbImpulseSeconds(environment, ReverbShape{}) * sampleRate);
         double energy{0.0};
         for (size_t i = 0; i < length; ++i)
         {
@@ -137,6 +135,7 @@ class BirdReverb
     std::unique_ptr<Tank> m_tank;
     std::array<float, 5> m_calibration{};
     BirdEnvironment m_environment{BirdEnvironment::None};
+    ReverbShape m_shape{};
     float m_targetGain{0.f};
     float m_gain{0.f};
     float m_gainPole;

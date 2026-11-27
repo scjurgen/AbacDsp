@@ -19,6 +19,8 @@ recordings.
   Python reference; data and WAVs go to `generated/` (gitignored).
 - `fit_absorption.py`: the air absorption table of the example, see
   [C++ tract](#c-tract).
+- `ReverbCalibrate.cpp`, `generate-reverb-calibration.sh`: the reverb energy table of the
+  example, see [C++ engine](#c-engine).
 
 ## Setup
 
@@ -222,12 +224,16 @@ allocation in `processBlock()`:
   the tract only and the percussion still lines up with it, as in Python.
 - After them: DC high-pass (min(20 Hz, 0.3 base frequency)), the bird's trim instead of
   the Python normalization, air absorption, constant-power pan and the reverb send, mixed
-  as (1 - mix) dry plus mix wet as in Python.
-- `BirdEnvironment.h`: open, forest, reed bed and cave as a 16-line `FdnTankGlide` each
-  (decay from the Python mid-band RT60, damping for the faster high band, room size), the
-  wet gain calibrated to unit impulse-response energy as the Python impulse response is.
-  It sounds different from the Python convolution; the golden comparison will compare
-  RT60 and band energy only.
+  as (1 - mix) dry plus mix wet as in Python at 10 m; nearer or farther, the dry share
+  scales with 10 m / distance at constant power.
+- `BirdEnvironment.h`: open, forest, reed bed and cave as a 32-line `FdnTankGlide` with 16
+  damped lines and slight modulation (about 2 cents), set from decay (the Python mid-band
+  RT60), damping (the faster high band) and room size, each scaled by the Size, Decay and
+  Tone dials. The wet gain is calibrated to unit impulse-response energy at 1x as the
+  Python impulse response is; other Size and Decay settings are compensated by a measured
+  table (`BirdReverbCalibration_generated.h`, within 0.6 dB in the tests at the dial
+  ends). It sounds different from the Python convolution; the golden comparison will
+  compare RT60 and band energy only.
 - Events carry absolute output samples and start at four times that sample internally. A
   new bird (prepared off the audio thread with its eq) takes effect when the next element
   is due or the bird is silent.

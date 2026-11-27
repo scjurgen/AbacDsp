@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <optional>
 
 #include "BirdDefinition.h"
 
@@ -129,4 +130,24 @@ struct BirdParams
     b.pouchHz = beak.pouchHz;
     b.trimDb = spec.trimDb;
     return b;
+}
+
+/// The bird with factor times its mass; explicit size overrides follow the power law they replace.
+[[nodiscard]] inline BirdSpec bendBirdSpec(BirdSpec spec, const float factor) noexcept
+{
+    const auto bend = [factor](std::optional<float>& value, const float exponent)
+    {
+        if (value)
+        {
+            *value *= std::pow(factor, exponent);
+        }
+    };
+    spec.massKg *= factor;
+    bend(spec.baseFrequencyHz, spec.scaling.frequencyExponent.value_or(BirdScaling::kFrequencyExponent));
+    bend(spec.timeScale, spec.scaling.timeExponent.value_or(BirdScaling::kTimeExponent));
+    bend(spec.tract.tracheaLengthM, BirdScaling::kTracheaExponent);
+    bend(spec.beak.lengthM, 1.f / 3.f);
+    bend(spec.beak.resonanceHz, -1.f / 3.f);
+    bend(spec.beak.modeHz, -1.f / 6.f);
+    return spec;
 }

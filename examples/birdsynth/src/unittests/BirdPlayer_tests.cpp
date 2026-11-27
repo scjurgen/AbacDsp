@@ -9,14 +9,9 @@
 #include <string_view>
 #include <vector>
 
+#include "AllocationCounter.h"
 #include "BirdTestSink.h"
 #include "impl/BirdPlayer.h"
-
-namespace
-{
-std::atomic<bool> g_countAllocations{false};
-std::atomic<size_t> g_allocations{0};
-}
 
 // Counts allocations while g_countAllocations is set; Lua itself allocates from its own fixed pool.
 void* operator new(const std::size_t size)
@@ -177,4 +172,44 @@ TEST(BirdPlayerTest, PlayingAScriptDoesNotAllocate)
     g_countAllocations = false;
     EXPECT_EQ(g_allocations.load(), 0u);
     EXPECT_GT(loudest, 1e-4f);
+}
+
+TEST(BirdPlayerTest, MassFactorBendsTheActiveBirdOnce)
+{
+    const auto player = makePlayer(kSmallBird);
+    const float timeScale{player->script().program().prepared.params.timeScale};
+    player->setMassFactor(4.f);
+    EXPECT_TRUE(player->applyMassFactor());
+    EXPECT_FALSE(player->applyMassFactor());
+    static_cast<void>(render(*player, 0.05));
+    EXPECT_NEAR(player->engine().bird().massKg, 0.08f, 1e-6f);
+    EXPECT_NEAR(player->script().program().prepared.params.timeScale,
+                timeScale * std::pow(4.f, BirdScaling::kTimeExponent), 1e-5f);
+}
+
+TEST(BirdPlayerTest, MassFactorKeepsTheQueuedEvents)
+{
+    const auto plain = makePlayer(kSmallBird);
+    plain->start();
+    const auto bent = makePlayer(kSmallBird);
+    bent->start();
+    static_cast<void>(render(*plain, 0.1));
+    static_cast<void>(render(*bent, 0.1));
+    bent->setMassFactor(2.f);
+    EXPECT_TRUE(bent->applyMassFactor());
+    const auto loud = [](const Stereo& s) { return peak(s.left) > 1e-4f; };
+    EXPECT_TRUE(loud(render(*plain, 0.3)));
+    EXPECT_TRUE(loud(render(*bent, 0.3)));
+    EXPECT_NEAR(bent->engine().bird().massKg, 0.04f, 1e-6f);
+}
+
+TEST(BirdPlayerTest, AReloadKeepsTheMassFactor)
+{
+    const auto player = makePlayer(kSmallBird);
+    player->setMassFactor(2.f);
+    EXPECT_TRUE(player->applyMassFactor());
+    ASSERT_TRUE(player->setScript(kLargeBird));
+    EXPECT_FALSE(player->applyMassFactor());
+    static_cast<void>(render(*player, 0.05));
+    EXPECT_NEAR(player->engine().bird().massKg, 4.f, 1e-5f);
 }

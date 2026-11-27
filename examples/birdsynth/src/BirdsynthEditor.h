@@ -154,6 +154,9 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                                   .withAlignSelf(juce::FlexItem::AlignSelf::center)
                                   .withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(reverbMixDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(reverbSizeDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(reverbDecayDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(reverbToneDial).withFlex(1).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(spectrogramGauge).withWidth(600).withMargin(knobMarginSmall));
                 box.performLayout(areas[1].toFloat());
             }
@@ -215,6 +218,18 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         reverbMixDial.reset(valueTreeState, "reverbMix");
         reverbMixDial.setLabelText(juce::String::fromUTF8("Reverb"));
         reverbMixDial.setTooltip(juce::String::fromUTF8("Reverb (0 to 100 %)"));
+        addAndMakeVisible(reverbSizeDial);
+        reverbSizeDial.reset(valueTreeState, "reverbSize");
+        reverbSizeDial.setLabelText(juce::String::fromUTF8("Size"));
+        reverbSizeDial.setTooltip(juce::String::fromUTF8("Size (0.1 to 10 x)"));
+        addAndMakeVisible(reverbDecayDial);
+        reverbDecayDial.reset(valueTreeState, "reverbDecay");
+        reverbDecayDial.setLabelText(juce::String::fromUTF8("Decay"));
+        reverbDecayDial.setTooltip(juce::String::fromUTF8("Decay (0.1 to 10 x)"));
+        addAndMakeVisible(reverbToneDial);
+        reverbToneDial.reset(valueTreeState, "reverbTone");
+        reverbToneDial.setLabelText(juce::String::fromUTF8("Tone"));
+        reverbToneDial.setTooltip(juce::String::fromUTF8("Tone (-3 to 3 oct)"));
         addAndMakeVisible(panDial);
         panDial.reset(valueTreeState, "pan");
         panDial.setLabelText(juce::String::fromUTF8("Pan"));
@@ -340,6 +355,9 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             distanceDial.setVisible(true);
             environmentDrop.setVisible(false);
             reverbMixDial.setVisible(true);
+            reverbSizeDial.setVisible(false);
+            reverbDecayDial.setVisible(false);
+            reverbToneDial.setVisible(false);
             panDial.setVisible(false);
             volDial.setVisible(false);
             cpuGauge.setVisible(false);
@@ -363,6 +381,9 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             distanceDial.setVisible(true);
             environmentDrop.setVisible(true);
             reverbMixDial.setVisible(true);
+            reverbSizeDial.setVisible(true);
+            reverbDecayDial.setVisible(true);
+            reverbToneDial.setVisible(true);
             panDial.setVisible(true);
             volDial.setVisible(true);
             cpuGauge.setVisible(true);
@@ -1170,6 +1191,9 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     juce::ComboBox environmentDrop{};
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> environmentDropAttachment;
     CustomRotaryDial reverbMixDial{this};
+    CustomRotaryDial reverbSizeDial{this};
+    CustomRotaryDial reverbDecayDial{this};
+    CustomRotaryDial reverbToneDial{this};
     CustomRotaryDial panDial{this};
     CustomRotaryDial volDial{this};
     CpuGauge cpuGauge{};

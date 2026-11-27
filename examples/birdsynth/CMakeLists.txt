@@ -12,6 +12,8 @@ endif ()
 
 project(${PROJECT_NAME} VERSION ${CURRENT_VERSION})
 
+set(BIRDSYNTH_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -75,6 +77,8 @@ set(PLIST_EXTRAS_CONTENT [=[
 
 set(CMAKE_FOLDER "Examples/${PROJECT_NAME}")
 
+include(cmake/BirdsynthLua.cmake)
+
 juce_add_plugin("${PROJECT_NAME}"
         VERSION "0.0.0"
         ICON_BIG "logo.png"
@@ -110,6 +114,11 @@ list(FILTER SourceFiles EXCLUDE REGEX ".*StubImpl\\.h$")
 target_include_directories("${PROJECT_NAME}" PUBLIC ../../src/includes)
 
 target_sources("${PROJECT_NAME}" PRIVATE ${SourceFiles})
+target_compile_definitions("${PROJECT_NAME}"
+        PRIVATE
+        BIRDSYNTH_BASE_SCRIPTS_DIR="${BIRDSYNTH_DIR}/base-scripts"
+        BIRDSYNTH_FACTORY_PATCHES_DIR="${BIRDSYNTH_DIR}/factory-patches"
+)
 
 # Fix source_group to use correct root path for this project
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/src PREFIX "" FILES ${SourceFiles})
@@ -144,6 +153,7 @@ target_link_libraries("${PROJECT_NAME}"
         ${JUCE_DEPENDENCIES}
         nlohmann_json::nlohmann_json
         httplib::httplib
+        birdsynth_lua
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -158,7 +168,8 @@ elseif ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
 endif ()
 
 option(PACKAGE_TESTS "Build the tests" ON)
-if (PACKAGE_TESTS)
+# The root CMakeLists adds the same tests in the tests-only build.
+if (PACKAGE_TESTS AND NOT TARGET BirdsynthEngineTests)
     enable_testing()
     include(GoogleTest)
     add_subdirectory(src/unittests)

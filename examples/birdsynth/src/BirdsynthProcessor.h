@@ -47,6 +47,9 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.addParameterListener("distance", this);
         m_parameters.addParameterListener("environment", this);
         m_parameters.addParameterListener("reverbMix", this);
+        m_parameters.addParameterListener("reverbSize", this);
+        m_parameters.addParameterListener("reverbDecay", this);
+        m_parameters.addParameterListener("reverbTone", this);
         m_parameters.addParameterListener("pan", this);
         m_parameters.addParameterListener("vol", this);
         m_parameters.addParameterListener("luaParam1", this);
@@ -75,6 +78,9 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.removeParameterListener("distance", this);
         m_parameters.removeParameterListener("environment", this);
         m_parameters.removeParameterListener("reverbMix", this);
+        m_parameters.removeParameterListener("reverbSize", this);
+        m_parameters.removeParameterListener("reverbDecay", this);
+        m_parameters.removeParameterListener("reverbTone", this);
         m_parameters.removeParameterListener("pan", this);
         m_parameters.removeParameterListener("vol", this);
         m_parameters.removeParameterListener("luaParam1", this);
@@ -311,6 +317,21 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             juce::AudioParameterFloatAttributes{}.withLabel("%").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " %"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("reverbSize", 1), juce::String::fromUTF8("Size"),
+            juce::NormalisableRange<float>(0.1, 10, 0.01, 0.289, false), 1,
+            juce::AudioParameterFloatAttributes{}.withLabel("x").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 2) + " x"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("reverbDecay", 1), juce::String::fromUTF8("Decay"),
+            juce::NormalisableRange<float>(0.1, 10, 0.01, 0.289, false), 1,
+            juce::AudioParameterFloatAttributes{}.withLabel("x").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 2) + " x"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("reverbTone", 1), juce::String::fromUTF8("Tone"),
+            juce::NormalisableRange<float>(-3, 3, 0.01, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("oct").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 2) + " oct"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID("pan", 1), juce::String::fromUTF8("Pan"),
             juce::NormalisableRange<float>(-100, 100, 1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("%").withStringFromValueFunction(
@@ -409,6 +430,24 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
              {
                  p.pluginRunner->setReverbMix(v);
                  p.m_fileIo.updateParameter(PatchParameters::Id::reverbMix, v);
+             }},
+            {"reverbSize",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setReverbSize(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::reverbSize, v);
+             }},
+            {"reverbDecay",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setReverbDecay(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::reverbDecay, v);
+             }},
+            {"reverbTone",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setReverbTone(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::reverbTone, v);
              }},
             {"pan",
              [](AudioPluginAudioProcessor& p, const float v)
@@ -533,6 +572,24 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         {
             const auto& range = m_parameters.getParameterRange("reverbMix");
             float normalized = range.convertTo0to1(static_cast<float>(params.reverbMix));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("reverbSize"))
+        {
+            const auto& range = m_parameters.getParameterRange("reverbSize");
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbSize));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("reverbDecay"))
+        {
+            const auto& range = m_parameters.getParameterRange("reverbDecay");
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbDecay));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("reverbTone"))
+        {
+            const auto& range = m_parameters.getParameterRange("reverbTone");
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbTone));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("pan"))

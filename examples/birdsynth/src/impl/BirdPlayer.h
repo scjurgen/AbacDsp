@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -17,13 +18,15 @@
  * holds the script lock while the script loads; the audio-thread calls (processBlock, start, stop, withScript) only
  * try it, so they never wait: during a load the script's timers pause and the engine keeps sounding. A loaded
  * program reaches the engine before the next script call: its syllables, units and bird, and the events the old
- * script had queued are dropped. Timers tick once per processBlock() call.
+ * script had queued are dropped. Timers tick once per processBlock() call. A mass factor set from any thread is
+ * applied by applyMassFactor() off the audio thread; the bent bird keeps the syllables and the queued events.
  */
 class BirdPlayer
 {
   public:
     BirdPlayer(const float sampleRate, const size_t maxBlockSize, const uint64_t seed = 1)
-        : m_engine{sampleRate, maxBlockSize, seed}
+        : m_sampleRate{sampleRate}
+        , m_engine{sampleRate, maxBlockSize, seed}
         , m_sink{m_engine}
         , m_script{sampleRate}
         , m_seed{seed}
@@ -36,6 +39,7 @@ class BirdPlayer
     {
         const std::lock_guard lock{m_scriptMutex};
         m_script.setSeed(m_seed.load());
+        m_script.setMassFactor(m_massFactor.load());
         return m_script.load(source);
     }
 
@@ -51,10 +55,41 @@ class BirdPlayer
         m_seed = seed;
     }
 
-    /// Restarts the random streams from the seed and fires OnStart.
-    void start() noexcept
+    /// Any thread; takes effect with the next applyMassFactor() or setScript().
+    void setMassFactor(const float factor) noexcept
     {
-        withScript(
+        m_massFactor = factor;
+    }
+
+    /// Not on the audio thread (designs the eq). The script lock is held only to read and to swap. True on change.
+    bool applyMassFactor()
+    {
+        const float factor{m_massFactor.load()};
+        ParsedBird bird{};
+        uint64_t generation{0};
+        {
+            const std::lock_guard lock{m_scriptMutex};
+            if (std::bit_cast<uint32_t>(factor) == std::bit_cast<uint32_t>(m_script.massFactor()))
+            {
+                return false;
+            }
+            bird = m_script.program().bird;
+            generation = m_script.generation();
+        }
+        const PreparedBird prepared{prepareBird(bendBirdSpec(bird.spec, factor), bird.pitchUnit, m_sampleRate)};
+        const std::lock_guard lock{m_scriptMutex};
+        if (m_script.generation() != generation)
+        {
+            return false;
+        }
+        m_script.setBentBird(factor, prepared);
+        return true;
+    }
+
+    /// Restarts the random streams from the seed and fires OnStart; false while a load holds the script.
+    bool start() noexcept
+    {
+        return withScript(
             [this](BirdScriptEngine& script)
             {
                 script.setSeed(m_seed.load());
@@ -63,9 +98,10 @@ class BirdPlayer
             });
     }
 
-    void stop() noexcept
+    /// Fires OnStop; false while a load holds the script.
+    bool stop() noexcept
     {
-        withScript([](BirdScriptEngine& script) { script.notifyStop(); });
+        return withScript([](BirdScriptEngine& script) { script.notifyStop(); });
     }
 
     /// Runs fn with the script unless a load holds it (false then); a loaded program reaches the engine first.
@@ -84,8 +120,7 @@ class BirdPlayer
 
     void processBlock(const std::span<float> left, const std::span<float> right) noexcept
     {
-        withScript(
-            [count = left.size()](BirdScriptEngine& script) { script.tickBlock(count); });
+        withScript([count = left.size()](BirdScriptEngine& script) { script.tickBlock(count); });
         m_engine.processBlock(left, right);
     }
 
@@ -125,6 +160,10 @@ class BirdPlayer
 
     void applyProgramChange(BirdScriptEngine& script) noexcept
     {
+        if (script.takeBirdChange())
+        {
+            m_engine.setBird(script.program().prepared);
+        }
         if (!script.takeProgramChange())
         {
             return;
@@ -139,9 +178,11 @@ class BirdPlayer
         m_engine.setBird(program.prepared);
     }
 
+    float m_sampleRate;
     BirdEngine m_engine;
     EngineSink m_sink;
     BirdScriptEngine m_script;
     std::mutex m_scriptMutex;
     std::atomic<uint64_t> m_seed;
+    std::atomic<float> m_massFactor{1.f};
 };

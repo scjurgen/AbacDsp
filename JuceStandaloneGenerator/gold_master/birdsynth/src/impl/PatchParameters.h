@@ -19,6 +19,9 @@ struct PatchParameters
         distance   , // dial
         environment, // drop
         reverbMix  , // dial
+        reverbSize , // dial
+        reverbDecay, // dial
+        reverbTone , // dial
         pan        , // dial
         vol        , // dial
         luaParam1  , // dial
@@ -37,6 +40,9 @@ float massFactor{1.0f};
 float distance{10.0f};
 size_t environment{2};
 float reverbMix{30.0f};
+float reverbSize{1.0f};
+float reverbDecay{1.0f};
+float reverbTone{0.0f};
 float pan{0.0f};
 float vol{0.0f};
 float luaParam1{0.0f};
@@ -57,6 +63,9 @@ std::string script{};
 "distance",
 "environment",
 "reverbMix",
+"reverbSize",
+"reverbDecay",
+"reverbTone",
 "pan",
 "vol",
 "luaParam1",
@@ -91,6 +100,9 @@ std::string script{};
         else if constexpr (ParamId == Id::distance) return distance;
         else if constexpr (ParamId == Id::environment) return environment;
         else if constexpr (ParamId == Id::reverbMix) return reverbMix;
+        else if constexpr (ParamId == Id::reverbSize) return reverbSize;
+        else if constexpr (ParamId == Id::reverbDecay) return reverbDecay;
+        else if constexpr (ParamId == Id::reverbTone) return reverbTone;
         else if constexpr (ParamId == Id::pan) return pan;
         else if constexpr (ParamId == Id::vol) return vol;
         else if constexpr (ParamId == Id::luaParam1) return luaParam1;
@@ -125,6 +137,12 @@ break;
  case Id::environment: if (!isEqual(get<Id::environment>(), value)) {get<Id::environment>() = static_cast<size_t>(value) ;m_modified = true;}
 break;
  case Id::reverbMix: if (!isEqual(get<Id::reverbMix>(), value)) {get<Id::reverbMix>() = value;m_modified = true;}
+break;
+ case Id::reverbSize: if (!isEqual(get<Id::reverbSize>(), value)) {get<Id::reverbSize>() = value;m_modified = true;}
+break;
+ case Id::reverbDecay: if (!isEqual(get<Id::reverbDecay>(), value)) {get<Id::reverbDecay>() = value;m_modified = true;}
+break;
+ case Id::reverbTone: if (!isEqual(get<Id::reverbTone>(), value)) {get<Id::reverbTone>() = value;m_modified = true;}
 break;
  case Id::pan: if (!isEqual(get<Id::pan>(), value)) {get<Id::pan>() = value;m_modified = true;}
 break;
@@ -194,6 +212,9 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
         distance   , // dial
         environment, // drop
         reverbMix  , // dial
+        reverbSize , // dial
+        reverbDecay, // dial
+        reverbTone , // dial
         pan        , // dial
         vol        , // dial
         luaParam1  , // dial

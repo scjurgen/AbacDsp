@@ -3,8 +3,6 @@ cmake_minimum_required(VERSION 3.21)
 set(CMAKE_CXX_STANDARD 20)
 
 set(BIRDSYNTH_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../..")
-set(BIRDSYNTH_LUA_DIR "${BIRDSYNTH_DIR}/../../3rdparty/lua")
-set(BIRDSYNTH_SOL2_DIR "${BIRDSYNTH_DIR}/../../3rdparty/sol2")
 
 file(
     GLOB BIRDSYNTH_ENGINE_TEST_SOURCES
@@ -23,13 +21,13 @@ list(
     FILTER BIRDSYNTH_SCRIPT_TEST_SOURCES
     INCLUDE
     REGEX
-        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer)_tests\\.cpp$"
+        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdsynthImpl)_tests\\.cpp$"
 )
 list(
     FILTER BIRDSYNTH_ENGINE_TEST_SOURCES
     EXCLUDE
     REGEX
-        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer)_tests\\.cpp$"
+        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdsynthImpl)_tests\\.cpp$"
 )
 
 if(BIRDSYNTH_ENGINE_TEST_SOURCES)
@@ -46,37 +44,7 @@ if(BIRDSYNTH_ENGINE_TEST_SOURCES)
     )
 endif()
 
-# Lua compiled as C++, as in the plugin: lua_error then unwinds like a C++ exception.
-if(NOT TARGET birdsynth_lua)
-    file(GLOB BIRDSYNTH_LUA_SOURCES "${BIRDSYNTH_LUA_DIR}/*.c")
-    list(
-        FILTER BIRDSYNTH_LUA_SOURCES
-        EXCLUDE
-        REGEX ".*/(lua|luac|onelua|ltests)\\.c$"
-    )
-    set_source_files_properties(
-        ${BIRDSYNTH_LUA_SOURCES}
-        PROPERTIES LANGUAGE CXX
-    )
-    add_library(birdsynth_lua STATIC ${BIRDSYNTH_LUA_SOURCES})
-    target_include_directories(
-        birdsynth_lua
-        SYSTEM
-        PUBLIC "${BIRDSYNTH_LUA_DIR}" "${BIRDSYNTH_SOL2_DIR}/include"
-    )
-    target_compile_definitions(birdsynth_lua PUBLIC SOL_USING_CXX_LUA=1)
-    if(APPLE)
-        target_compile_definitions(birdsynth_lua PUBLIC LUA_USE_MACOSX)
-    elseif(UNIX)
-        target_compile_definitions(birdsynth_lua PUBLIC LUA_USE_LINUX)
-    elseif(WIN32)
-        target_compile_definitions(birdsynth_lua PUBLIC LUA_USE_WINDOWS)
-    endif()
-    set_target_properties(
-        birdsynth_lua
-        PROPERTIES FOLDER "Examples/birdsynth/tests"
-    )
-endif()
+include("${BIRDSYNTH_DIR}/cmake/BirdsynthLua.cmake")
 
 if(BIRDSYNTH_SCRIPT_TEST_SOURCES)
     add_executable(BirdsynthScriptTests ${BIRDSYNTH_SCRIPT_TEST_SOURCES})

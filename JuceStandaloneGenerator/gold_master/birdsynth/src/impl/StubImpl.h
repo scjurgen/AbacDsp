@@ -41,6 +41,18 @@ class StubImpl final : public EffectBase
     {
         m_reverbMix = value;
     }
+    void setReverbSize(const float value)
+    {
+        m_reverbSize = value;
+    }
+    void setReverbDecay(const float value)
+    {
+        m_reverbDecay = value;
+    }
+    void setReverbTone(const float value)
+    {
+        m_reverbTone = value;
+    }
     void setPan(const float value)
     {
         m_pan = value;
@@ -98,6 +110,9 @@ class StubImpl final : public EffectBase
     float m_distance{};
     size_t m_environment{};
     float m_reverbMix{};
+    float m_reverbSize{};
+    float m_reverbDecay{};
+    float m_reverbTone{};
     float m_pan{};
     float m_vol{};
     float m_luaParam1{};

@@ -7,7 +7,12 @@ library references (same merge as schema.resolve_refs), and the sequence as bird
 played on OnStart. Format, seed and environment are not part of a script; the environment
 is noted in the header (plugin controls, BirdRenderCli flags).
 
-Usage: json_to_lua.py [--presets DIR] [--out DIR] [name ...]
+Each preset also becomes a factory patch factory-patches/<Preset Name>.json: the script plus
+the score's seed and environment as control values (no environment: dry, at the nearest
+distance), every other control at its blueprint default. Hand-written scripts listed in
+HAND_WRITTEN_PATCHES get a patch with all controls at their defaults.
+
+Usage: json_to_lua.py [--presets DIR] [--out DIR] [--patches DIR] [name ...]
 """
 
 import argparse
@@ -19,6 +24,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PRESETS = HERE / "python-reference/src/birdsynth/presets"
 OUT = HERE.parent.parent / "examples/birdsynth/base-scripts"
+PATCHES = HERE.parent.parent / "examples/birdsynth/factory-patches"
+HAND_WRITTEN_PATCHES = ("crow-bouts",)
+ENVIRONMENTS = ("none", "open", "forest", "reed_bed", "cave")
+MIN_DISTANCE_M = 1.0
+# Blueprint defaults (JuceStandaloneGenerator/blueprints/birdsynth.json), in PatchParameters order.
+PATCH_DEFAULTS = {
+    "playStop": False,
+    "seed": 1.0,
+    "massFactor": 1.0,
+    "distance": 10.0,
+    "environment": 2,
+    "reverbMix": 30.0,
+    "reverbSize": 1.0,
+    "reverbDecay": 1.0,
+    "reverbTone": 0.0,
+    "pan": 0.0,
+    "vol": 0.0,
+    **{f"luaParam{i}": 0.0 for i in range(1, 9)},
+}
 
 TIMELINE_KEYS = {"type", "at", "gap", "label", "ref"}
 LEAF_FUNCTIONS = {
@@ -182,18 +206,49 @@ def convert(path):
     return Converter(json.loads(path.read_text())).script(path.stem)
 
 
+def patch_name(stem):
+    return " ".join(word.capitalize() for word in stem.split("-"))
+
+
+def patch(script, score=None):
+    """Patch values for a script; score (a preset) supplies seed and environment."""
+    values = dict(PATCH_DEFAULTS)
+    if score is not None:
+        env = score.get("environment", {})
+        values["seed"] = float(max(1, score.get("seed", 1)))
+        values["environment"] = ENVIRONMENTS.index(env.get("reverb", "none"))
+        values["distance"] = float(max(MIN_DISTANCE_M, env.get("distance_m", 0.0)))
+        values["reverbMix"] = 100.0 * float(env.get("mix", 0.25))
+        values["pan"] = 100.0 * float(env.get("pan", 0.0))
+    values["script"] = script
+    return values
+
+
+def write_patch(directory, stem, values):
+    target = directory / f"{patch_name(stem)}.json"
+    target.write_text(json.dumps(values, indent=2) + "\n")
+    print(f"{stem} -> {target}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--presets", type=Path, default=PRESETS)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--patches", type=Path, default=PATCHES)
     parser.add_argument("names", nargs="*", help="preset names (default: all)")
     args = parser.parse_args()
     paths = [args.presets / f"{n}.json" for n in args.names] or sorted(args.presets.glob("*.json"))
     args.out.mkdir(parents=True, exist_ok=True)
+    args.patches.mkdir(parents=True, exist_ok=True)
     for path in paths:
         target = args.out / f"{path.stem}.lua"
-        target.write_text(convert(path))
+        script = convert(path)
+        target.write_text(script)
         print(f"{path.name} -> {target}")
+        write_patch(args.patches, path.stem, patch(script, json.loads(path.read_text())))
+    if not args.names:
+        for stem in HAND_WRITTEN_PATCHES:
+            write_patch(args.patches, stem, patch((args.out / f"{stem}.lua").read_text()))
 
 
 if __name__ == "__main__":
