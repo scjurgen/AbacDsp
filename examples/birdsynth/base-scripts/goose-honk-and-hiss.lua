@@ -17,6 +17,7 @@ DefineBird{
     },
     beak = { gape = 1.0, gape_tracks_pitch = false, resonance_hz = 3000 },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 0.6,
 }
 
 DefineSyllable("honk", {

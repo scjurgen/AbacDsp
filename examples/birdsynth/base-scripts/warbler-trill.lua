@@ -3,7 +3,7 @@
 -- Small warbler (9 g): soft descending cadence from short high down-sweeps to lower arched notes
 import "birdtalk"
 
-DefineBird{ mass_kg = 0.009, units = { time = "relative", pitch = "relative" } }
+DefineBird{ mass_kg = 0.009, units = { time = "relative", pitch = "relative" }, trim_db = 2.7 }
 
 DefineSyllable("syllable1", {
     duration = 0.07,

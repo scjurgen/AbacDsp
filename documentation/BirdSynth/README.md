@@ -1,13 +1,16 @@
 # BirdSynth
 
-Reference material for the bird voice synthesizer: the offline Python renderer the
-real-time port is checked against, and the workflow that tuned its presets against real
-recordings.
+Reference material for the bird voice synthesizer of `examples/birdsynth`. The synthesizer
+makes ambients that suggest birds and other animals; it makes no claim of matching real
+species. Its C++ version is the reference, guarded by the preset baseline test (see
+[C++ baseline](#c-baseline)). The offline Python renderer it was ported from was the proof of
+concept: it stays here frozen, for the checks of the building blocks below and as history,
+together with the workflow that tuned its crow against a recording.
 
 - `python-reference/`: the `birdsynth` Python package (syrinx normal form, trachea, OEC,
   formants, EQ, beak, percussion, environment), its 11 presets, its pytest suite and
   its verification report, copied unchanged from nature-sounds commit 233c072. It is
-  frozen: it is the reference, not a place for new features. The score format and the
+  frozen: the prototype, not a place for new features. The score format and the
   model are described in `python-reference/README.md`, the comparison with theory in
   `python-reference/docs/verification/README.md`.
 - `reference-analysis/`: measuring reference recordings and renders (`birdref.py`) and
@@ -15,8 +18,13 @@ recordings.
 - `SyrinxCalibrate.cpp`, `generate-calibration.sh`: the calibration table of the C++
   syrinx, see [C++ syrinx](#c-syrinx).
 - `SyrinxExplore.cpp`, `TractExplore.cpp`, `SourcesExplore.cpp`, `EngineExplore.cpp`,
-  `generate.sh`: the verification charts of the C++ port and its comparison with the
-  Python reference; data and WAVs go to `generated/` (gitignored).
+  `generate.sh`: the verification charts of the C++ building blocks against the Python
+  reference, then the preset renders and the comparison report; data and WAVs go to
+  `generated/` (gitignored).
+- `json_to_lua.py`, `measure_trims.py`, `bird_trims.json`: the example's base scripts and
+  factory patches and the trim of each bird, see [Scripts and presets](#scripts-and-presets).
+- `render_presets.py`, `compare_presets.py`: every preset rendered on both sides and compared
+  once, see [Comparison with the prototype](#comparison-with-the-prototype).
 - `fit_absorption.py`: the air absorption table of the example, see
   [C++ tract](#c-tract).
 - `ReverbCalibrate.cpp`, `generate-reverb-calibration.sh`: the reverb energy table of the
@@ -232,8 +240,9 @@ allocation in `processBlock()`:
   Tone dials. The wet gain is calibrated to unit impulse-response energy at 1x as the
   Python impulse response is; other Size and Decay settings are compensated by a measured
   table (`BirdReverbCalibration_generated.h`, within 0.6 dB in the tests at the dial
-  ends). It sounds different from the Python convolution; the golden comparison will
-  compare RT60 and band energy only.
+  ends). It sounds different from the Python convolution;
+  [Comparison with the prototype](#comparison-with-the-prototype) reports RT60 and band
+  energy.
 - Events carry absolute output samples and start at four times that sample internally. A
   new bird (prepared off the audio thread with its eq) takes effect when the next element
   is due or the bird is silent.
@@ -263,6 +272,15 @@ as `birdtalk` items. `birdtalk.lua` expands a sequence with the rules of `compos
 for an unrandomized timeline the onsets, pitch, effort and gain of every element equal the
 Python expansion (`BirdTalk_tests.cpp`).
 
+Python normalizes every render to -1 dBFS; a real-time bird cannot, so each bird has a fixed
+`trim_db`. `measure_trims.py` renders every preset dry with `BirdRenderCli` (no reverb,
+distance 0, mono, which is the bird before pan), takes the loudest of five seeds and sets the
+trim so that this peak lands at -6 dBFS, which leaves headroom for `vary`, effort above 1 and
+overlapping bouts. The trims are stored in `bird_trims.json`, from where `json_to_lua.py`
+writes them into the scripts and the factory patches; `crow-bouts.lua` carries the crow-caw
+value by hand. They range from -0.9 dB (dove-coo) to +27.5 dB (crow-caw). Distance and
+reverb move the level from there: the owl-hoot patch (forest at 40 m) peaks at -1.3 dBFS.
+
 `render_presets.py` (python-reference venv) renders every preset with Python and with
 `BirdRenderCli` at 48 kHz, same seed, environment, length and peak normalization, into
 `generated/presets/`. The random streams differ (numpy against xoshiro256** and Lua's own),
@@ -271,9 +289,75 @@ correlate from 0.76 (stork-clatter, random hit times) to 1.00, the first frame a
 comes within 10 ms (40 ms for the slow onset of giant-3m), and the share of frames above
 -30 dB differs by at most 0.01.
 
+## Comparison with the prototype
+
+`compare_presets.py` (run by `generate.sh`) renders every preset dry on both sides (score
+distance, mono, 48 kHz, score seed), normalizes them to their peak, aligns them on their
+envelopes and matches their elements. Roughness, turbulence and the random draws of the
+timeline differ between the two random generators, so every value has its floor in brackets:
+Python against itself with two other seeds. It was run once, on 2026-11-27, and asserts
+nothing: the C++ version is the baseline, the prototype is no measure of correctness.
+
+| preset | elements C++ / Python | onset (ms) | duration (ms) | onset interval (%) | f0 (cents) | low end (dB) | fill (dB) | spectrum (dB) |
+|---|---|---|---|---|---|---|---|---|
+| crane-bugle | 3 / 3, 3 matched | 2.5 (0.0) | 5.0 (7.5) | 0.1 (0.0) | 3.3 (3.1) | 0.2 (0.8) | 1.0 (0.2) | 2.1 (2.2) |
+| crow-caw | 4 / 4, 4 matched | 35.0 (45.0) | 22.5 (65.0) | 5.2 (4.9) | 50.2 (74.8) | 11.5 (0.7) | 1.4 (0.9) | 6.2 (4.3) |
+| dove-coo | 10 / 10, 10 matched | 0.0 (0.0) | 0.0 (0.0) | 0.0 (0.0) | 0.1 (0.1) | 0.2 (0.1) | 1.6 (0.5) | 0.0 (0.0) |
+| giant-3m | 9 / 8, 6 matched | 22.5 (32.5) | 10.0 (1282.5) | 24.8 (58.7) | 7.8 (12.4) | 0.5 (0.3) | 1.0 (0.8) | 0.3 (0.1) |
+| goose-honk-and-hiss | 16 / 16, 16 matched | 17.5 (42.5) | 7.5 (5.0) | 1.6 (1.6) | 316.2 (318.6) | - (-) | - (-) | 4.2 (3.8) |
+| nightingale | 35 / 46, 35 matched | 5.0 (12.5) | 7.5 (7.5) | 1.7 (0.8) | 157.7 (125.3) | 1.7 (0.7) | 1.8 (0.9) | 8.7 (3.5) |
+| owl-hoot | 3 / 3, 3 matched | 0.0 (2.5) | 2.5 (2.5) | 0.0 (0.1) | 0.6 (0.7) | 0.3 (0.4) | 0.0 (0.4) | 0.3 (0.6) |
+| stork-clatter | 1 / 1, 1 matched | 15.0 (20.0) | 5.0 (15.0) | - (-) | - (-) | - (-) | - (-) | 6.4 (5.1) |
+| tiny-chip | 12 / 12, 12 matched | 2.5 (2.5) | 2.5 (2.5) | 2.9 (2.9) | 8.7 (0.1) | - (-) | - (-) | 12.1 (10.6) |
+| two-voice-song | 7 / 7, 7 matched | 0.0 (0.0) | 0.0 (0.0) | 0.0 (0.0) | 11.0 (0.7) | 1.0 (0.2) | 9.1 (0.0) | 1.9 (0.7) |
+| warbler-trill | 14 / 14, 14 matched | 5.0 (12.5) | 10.0 (15.0) | 1.9 (1.9) | 44.5 (40.1) | - (-) | - (-) | 12.6 (23.2) |
+
+- Onset and duration: largest difference of the matched elements; onset interval: of the
+  median interval. Presets with `jitter` and `vary` differ by tens of ms on both sides.
+- f0: every 5 ms frame is searched within 4 semitones of the score's pitch curve (first
+  voice), so sweeps over an octave and low birds are tracked without octave errors; per
+  element the median offset from the curve is compared. Goose and nightingale vary their
+  pitch at random.
+- Low end and fill (`birdref.body_stats`): only syllable elements of at least 0.2 s. They
+  mean nothing for an element with two voices: in two-voice-song the pitch tracker follows
+  neither voice in 6 of 9 frames, on both sides, which is where its 9.1 dB comes from (the
+  balance of the two voices agrees within 0.3 dB).
+- crow-caw low end: 53 to 170 Hz lie about 89 dB under the harmonic band in C++ and 100 dB
+  in Python, far below audibility.
+- Not investigated, since C++ is the baseline: nightingale with 35 of the 46 Python elements
+  and a mean spectrum 8.7 dB apart (floor 3.5), tiny-chip at 8.7 cents (floor 0.1).
+- Spectrum: largest difference of the mean spectra of the active frames, 500 Hz to 10 kHz.
+
+Reverb, crow-caw at 10 m with mix 0.25: RT60 of the tail after the last caw (T20) and wet over
+dry energy per band, Python / C++. The FDN decays 15 to 25 % shorter in forest and cave.
+
+| environment | RT60 (s) | < 300 Hz | 0.3 - 3 kHz | > 3 kHz |
+|---|---|---|---|---|
+| open | 0.2 / 0.2 | -2.7 / -1.1 | -0.6 / -1.3 | -0.7 / -2.0 |
+| forest | 1.1 / 0.8 | 0.5 / -0.7 | -0.4 / -1.2 | -0.9 / -1.9 |
+| reed_bed | 0.4 / 0.4 | -1.9 / 2.3 | -1.3 / -1.4 | -2.0 / -1.8 |
+| cave | 2.6 / 2.0 | -0.5 / -1.1 | -0.3 / -1.1 | -0.6 / -1.7 |
+
+![deviation from the prototype per preset](golden_presets.png)
+
+## C++ baseline
+
+`examples/birdsynth/src/unittests/BirdPresetBaseline_tests.cpp` renders every base script
+(seed 1, dry, distance 0, mono, until 3 s of silence follow the first sound, at most 25 s) and
+compares its peak, its octave-band energies from 125 Hz to 16 kHz and, per element (5 ms
+frames within 30 dB of the loudest), onset, duration, RMS and octave-band centroid with the
+snapshot `src/unittests/baseline/presets.txt`. The tolerances (1 ms, 0.5 dB, 1 %) only absorb
+float differences between compilers, so any change of the sound fails the test. After an
+intended change, regenerate the snapshot and commit it with the change:
+
+```sh
+BIRDSYNTH_UPDATE_BASELINE=1 dev-scripts/dev-test.sh BirdsynthScript
+```
+
 ## Reference analysis
 
-Recordings are not part of the repository and never become part of it: no recordings,
+A tuning aid for new species, not a correctness check. Recordings are not part of the
+repository and never become part of it: no recordings,
 decoded audio or excerpts are committed. They are named by German species name (e.g.
 `rabenkrahe.mp3`) and are always passed with `--reference-dir DIR`. Decoded copies go to
 `reference-analysis/cache/`, plots and renders to `reference-analysis/out/`; both are
@@ -325,8 +409,9 @@ preset's own EQ curve within about 1 dB.
 
 ## How the crow was derived
 
-The `crow-caw` preset (500 g bird, base frequency 1104 Hz) was tuned against a carrion
-crow recording (`rabenkrahe`).
+History of the prototype, kept for the method; it is no claim that the synthesizer matches
+the species. The `crow-caw` preset (500 g bird, base frequency 1104 Hz) was tuned against a
+carrion crow recording (`rabenkrahe`).
 
 - Recording window: the first comparison used the loudest 10 s of the recording, which
   is a flock and contained overlapping calls of several birds. Of the sections then

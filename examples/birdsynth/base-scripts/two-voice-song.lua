@@ -4,7 +4,7 @@
 -- roughness at the end
 import "birdtalk"
 
-DefineBird{ mass_kg = 0.1, units = { time = "relative", pitch = "relative" } }
+DefineBird{ mass_kg = 0.1, units = { time = "relative", pitch = "relative" }, trim_db = 2.9 }
 
 DefineSyllable("syllable1", {
     duration = 0.16,

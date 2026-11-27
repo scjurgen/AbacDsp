@@ -1,11 +1,12 @@
 # Birdsynth
 
-A Lua-scripted bird voice. One bird is a syrinx model (two labia, the normal form of
-Gardner et al. 2001), a shared vocal tract (trachea, oral-esophageal cavity, formants, beak),
-beak percussion, air absorption over distance and a reverb per environment. A script defines
-the bird and its calls when it loads and sings them from callbacks, so a script is what the
-JSON score is in the Python reference (`documentation/BirdSynth/python-reference/`), with the
-same keys and units.
+A Lua-scripted bird voice for ambients that suggest birds and other animals, without a claim
+of matching real species. One bird is a syrinx model (two labia, the normal form of Gardner et
+al. 2001), a shared vocal tract (trachea, oral-esophageal cavity, formants, beak), beak
+percussion, air absorption over distance and a reverb per environment. A script defines the
+bird and its calls when it loads and sings them from callbacks, so a script is what the JSON
+score is in the Python prototype (`documentation/BirdSynth/python-reference/`), with the same
+keys and units.
 
 The engine runs at 48 kHz; the sources, the tract and the percussion run 4x oversampled.
 
@@ -25,8 +26,8 @@ The engine runs at 48 kHz; the sources, the tract and the percussion run 4x over
 | Pan | -100 - 100 % | Constant-power pan of the dry bird |
 | Level | -60 - 12 dB | Output level |
 
-The factory patches are the Python reference presets (seed, distance, environment and mix of
-the score; dry at 1 m where the score has no environment) and Crow Bouts. They are generated
+The factory patches are the Python prototype's presets (seed, distance, environment and mix
+of the score; dry at 1 m where the score has no environment) and Crow Bouts. They are generated
 with the preset scripts by `documentation/BirdSynth/json_to_lua.py`.
 
 ## Scripting
@@ -45,7 +46,8 @@ non-decreasing` or `bird.tract.formants[2].q: must be >= 0.3, got 0.1`; list ind
 
 - `DefineBird{ ... }`: the score's `bird` object (`mass_kg`, `base_frequency_hz`,
   `time_scale`, `scaling`, `syrinx`, `tract` with `oec`, `formants` and `eq`, `beak`), plus
-  `trim_db` (fixed output trim, replaces the Python normalization) and `units = { time =
+  `trim_db` (fixed output trim in dB, -60 to 48, replaces the Python normalization) and
+  `units = { time =
   "relative" | "s", pitch = "relative" | "hz" }` (the score's top-level units). Without
   `DefineBird` the bird has the defaults of an empty `bird` object.
 - `DefineSyllable(name, { ... })`: a score syllable (`duration`, `pitch`, `effort`,
@@ -145,7 +147,8 @@ end
   `goose-honk-and-hiss`, `nightingale`, `owl-hoot`, `stork-clatter`, `tiny-chip`,
   `two-voice-song`, `warbler-trill`), generated from the JSON by
   `documentation/BirdSynth/json_to_lua.py`; each plays its sequence once on Play. Edit the
-  JSON and regenerate rather than the generated script.
+  JSON and regenerate rather than the generated script. Their `trim_db` puts the dry bird's
+  peak at -6 dBFS (`documentation/BirdSynth/measure_trims.py`, `bird_trims.json`).
 - `crow-bouts.lua`: the crow singing bouts of 3 to 5 caws with 30 to 50 s pauses.
 
 ### Headless rendering
@@ -158,6 +161,16 @@ BirdRenderCli <script.lua> <seconds> <out.wav> [--seed N] [--environment none|op
               [--distance M] [--mix X] [--pan P] [--channels 1|2] [--normalize-dbfs DB] [--base-scripts DIR]
 ```
 
-It is built with the unit tests (`dev-scripts/dev-build.sh BirdRenderCli`).
-`documentation/BirdSynth/render_presets.py` renders every preset with it and with the Python
-reference, side by side.
+A mono file holds (L + R) / sqrt(2), the bird before a centred pan; `--normalize-dbfs` acts on
+the channels written. It is built with the unit tests (`dev-scripts/dev-build.sh
+BirdRenderCli`). `documentation/BirdSynth/render_presets.py` renders every preset with it and
+with the Python prototype, side by side.
+
+## Baseline test
+
+`src/unittests/BirdPresetBaseline_tests.cpp` renders every base script and compares level,
+octave bands and the timing and level of every element with the snapshot
+`src/unittests/baseline/presets.txt`, so any change of the sound fails it. After an intended
+change, regenerate the snapshot with `BIRDSYNTH_UPDATE_BASELINE=1
+dev-scripts/dev-test.sh BirdsynthScript` and commit it with the change (details in
+`documentation/BirdSynth/README.md`).

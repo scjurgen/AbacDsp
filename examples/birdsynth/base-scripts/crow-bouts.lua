@@ -39,6 +39,7 @@ DefineBird{
     },
     beak = { gape = 1.0, gape_tracks_pitch = false, radiation = 1.0 },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 27.5,
 }
 
 DefineSyllable("caw", {

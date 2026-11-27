@@ -21,13 +21,13 @@ list(
     FILTER BIRDSYNTH_SCRIPT_TEST_SOURCES
     INCLUDE
     REGEX
-        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdsynthImpl)_tests\\.cpp$"
+        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdPresetBaseline|BirdsynthImpl)_tests\\.cpp$"
 )
 list(
     FILTER BIRDSYNTH_ENGINE_TEST_SOURCES
     EXCLUDE
     REGEX
-        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdsynthImpl)_tests\\.cpp$"
+        ".*/(BirdScript[A-Za-z]*|BirdLuaSpec|BirdTalk|BirdPlayer|BirdPresetBaseline|BirdsynthImpl)_tests\\.cpp$"
 )
 
 if(BIRDSYNTH_ENGINE_TEST_SOURCES)
@@ -54,7 +54,9 @@ if(BIRDSYNTH_SCRIPT_TEST_SOURCES)
     )
     target_compile_definitions(
         BirdsynthScriptTests
-        PRIVATE BIRDSYNTH_BASE_SCRIPTS_DIR="${BIRDSYNTH_DIR}/base-scripts"
+        PRIVATE
+            BIRDSYNTH_BASE_SCRIPTS_DIR="${BIRDSYNTH_DIR}/base-scripts"
+            BIRDSYNTH_BASELINE_FILE="${CMAKE_CURRENT_SOURCE_DIR}/baseline/presets.txt"
     )
     target_link_libraries(
         BirdsynthScriptTests

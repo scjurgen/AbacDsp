@@ -12,7 +12,6 @@
 #include <format>
 #include <fstream>
 #include <iostream>
-#include <numbers>
 #include <optional>
 #include <span>
 #include <sstream>
@@ -22,6 +21,7 @@
 
 #include "AudioFile/SaveWav.h"
 
+#include "BirdRenderOutput.h"
 #include "impl/BirdPlayer.h"
 
 namespace
@@ -179,30 +179,14 @@ struct Render
     return out;
 }
 
-[[nodiscard]] float peakOf(const Render& r)
+void save(const std::string& path, const RenderOutput& out)
 {
-    const auto absMax = [](const std::vector<float>& v)
-    { return v.empty() ? 0.f : std::abs(std::ranges::max(v, {}, [](const float x) { return std::abs(x); })); };
-    return std::max(absMax(r.left), absMax(r.right));
-}
-
-void scale(Render& r, const float gain)
-{
-    std::ranges::transform(r.left, r.left.begin(), [gain](const float x) { return gain * x; });
-    std::ranges::transform(r.right, r.right.begin(), [gain](const float x) { return gain * x; });
-}
-
-void save(const Options& o, const Render& r)
-{
-    if (o.channels == 2)
+    if (out.channels.size() == 2)
     {
-        AudioUtility::SaveWav::saveStereoAs(o.output, r.left, r.right, kSampleRate);
+        AudioUtility::SaveWav::saveStereoAs(path, out.channels[0], out.channels[1], kSampleRate);
         return;
     }
-    std::vector<float> mono(r.left.size());
-    std::ranges::transform(r.left, r.right, mono.begin(),
-                           [](const float a, const float b) { return (a + b) / std::numbers::sqrt2_v<float>; });
-    AudioUtility::SaveWav::saveMonoAs(o.output, mono, kSampleRate);
+    AudioUtility::SaveWav::saveMonoAs(path, out.channels[0], kSampleRate);
 }
 } // namespace
 
@@ -234,13 +218,14 @@ int main(int argc, char** argv)
     player.engine().setReverbMix(options->mix);
     player.engine().setDistance(options->distanceM);
     player.engine().setPan(options->pan);
-    Render out = render(player, options->seconds);
-    const float peak{peakOf(out)};
-    if (options->normalizeDbfs && peak > 0.f)
+    const Render rendered = render(player, options->seconds);
+    RenderOutput out = RenderOutput::of(rendered.left, rendered.right, options->channels == 2);
+    const float peak{out.peak()};
+    if (options->normalizeDbfs)
     {
-        scale(out, std::pow(10.f, *options->normalizeDbfs / 20.f) / peak);
+        out.normalizeTo(*options->normalizeDbfs);
     }
-    save(*options, out);
+    save(options->output, out);
     std::cout << std::format("{}: {:.2f} s, peak {:.1f} dBFS before normalizing, {} dropped events\n", options->output,
                              options->seconds, 20.f * std::log10(std::max(peak, 1e-12f)),
                              player.script().droppedEvents());

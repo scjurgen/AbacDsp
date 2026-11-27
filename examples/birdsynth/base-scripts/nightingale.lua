@@ -8,6 +8,7 @@ DefineBird{
     mass_kg = 0.022,
     syrinx = { turbulence = 0.03 },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 3.2,
 }
 
 DefineSyllable("syllable1", {

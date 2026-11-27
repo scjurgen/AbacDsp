@@ -4,11 +4,12 @@ This covers how the shared Lua scripting engine works internally - the machinery
 `LuaScriptEngineBase.h` and `LuaMusicMathLib.h`, both fixed, always-copied components
 (`CPP_SOURCE_FILES_FIXED` in `generate-juce-standalone.py`) that any generated example can
 pull in. For the scripting API itself - what you actually call from a script - see
-`LUA-MANUAL.md`. Six examples use this engine today - each one's own additional hooks are
+`LUA-MANUAL.md`. Seven examples use this engine today - each one's own additional hooks are
 documented in its own README.md's "Scripting" section:
 
 | Example | README | Its own hooks |
 |---|---|---|
+| `birdsynth` | `examples/birdsynth/README.md` | `DefineBird`/`DefineSyllable`/`DefineNoise`/`DefineBeak`, `Sing`/`Noise`/`Beak`/`Length`/`Now`, `BirdTimeScale`/`BirdBaseFrequency`/`BirdTimeFactor`/`ElementTimeFactor`/`ScriptLoading`, the `birdtalk` timeline library (`Sequence`/`Group`/`Repeat`/`Bouts`/`Play`) |
 | `dronesequencer` | `examples/dronesequencer/README.md` | `NextNotes`/`OnTiming`, note-table format, `Excite()` playing techniques |
 | `morphexsynth` | `examples/morphexsynth/README.md` | `SetOscillator`/`SetAmpEnvelope`/`SetFilterEnvelope`/`SetPitchEnvelope`/`SetLfo`/`SetFilter`/`SetDistortion`/`SetCtrlSlot`/`SetMpeZone`/`SetPhaser`/`SetChorus`/`SetReverb` |
 | `pingsynth` | `examples/pingsynth/README.md` | `SetHarmonics`/`SetPitchBendRange`, `OnMpeModeChanged` |

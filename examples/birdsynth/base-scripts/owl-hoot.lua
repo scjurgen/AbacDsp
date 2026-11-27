@@ -10,6 +10,7 @@ DefineBird{
     tract = { reflection = 0.5, oec = { tracks_pitch = false, hz = 800, q = 1.2, mix = 0.5 } },
     beak = { gape = 0.2, gape_tracks_pitch = false },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 3.1,
 }
 
 DefineSyllable("syllable1", {

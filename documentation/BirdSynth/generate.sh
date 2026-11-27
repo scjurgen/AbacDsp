@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds SyrinxExplore, runs it and renders the syrinx charts (PyConPlot.py, plot_spectrogram.py) and
-# the comparison with the Python reference (compare_waveforms.py). Uses the python-reference venv;
-# data and WAVs go to generated/ (gitignored). Run from anywhere.
+# the comparison with the Python reference (compare_waveforms.py), then the tract, sources and engine
+# charts and the preset renders and report (BirdRenderCli, render_presets.py, compare_presets.py).
+# Uses the python-reference venv; data and WAVs go to generated/ (gitignored). Run from anywhere.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,3 +51,10 @@ cmake --build "$BUILD_DIR" --target EngineExplore
 "$PY" "$SCRIPT_DIR/compare_engine.py" export "$DATA_DIR"
 "$BUILD_DIR/documentation/BirdSynth/EngineExplore" "$DATA_DIR/engine_crow_events.txt" "$DATA_DIR"
 "$PY" "$SCRIPT_DIR/compare_engine.py" compare "$DATA_DIR" "$SCRIPT_DIR/engine_crow.png"
+
+if [ ! -f "$ROOT_DIR/build-tests/CMakeCache.txt" ]; then
+    "$ROOT_DIR/dev-scripts/dev-configure.sh"
+fi
+"$ROOT_DIR/dev-scripts/dev-build.sh" BirdRenderCli
+"$PY" "$SCRIPT_DIR/render_presets.py"
+"$PY" "$SCRIPT_DIR/compare_presets.py"

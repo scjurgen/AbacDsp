@@ -12,6 +12,7 @@ generates or overwrites it.
 |---------------------------|------------|-----|---------|-----------------------------|---------------------------------------------------------------------------------------------------------------------------------|
 | Ambientpad                | Instrument | x   |         |                             | two morphing wavetable layers, pole-mixing filter, four Ornstein-Uhlenbeck processes plus per-voice LFOs, distortion, phaser/chorus/FDN reverb bus |
 | Ambientsynth              | Instrument | x   |         |                             | two morphing wavetable layers, pole-mixing filter (LP4/LP2/LP1Notch/Notch/BP2/HP1LP3/AP4), Ornstein-Uhlenbeck + per-voice LFO modulation, phaser/chorus/FDN reverb bus |
+| Birdsynth                 | Instrument | x   |         |                             | syrinx normal-form oscillator, trachea/OEC/formant/beak tract, minimum-phase FIR eq, beak percussion, 4x UpDownSampler, air absorption, FDN environment reverb |
 | Delay                     | Effect     |     |         |                             | modulated feedback delay, one-pole low/high/all-pass filters                                                                    |
 | Dronesequencer            | Instrument | x   |         |                             | Karplus-Strong string ensemble, Ornstein-Uhlenbeck excitation drift, ADS envelope, biquad, FDN reverb                           |
 | Groover                   | Effect     |     | x       |                             | sample-based drum kit playback (GrooveKit/GrooveDrumPlayer)                                                                     |
@@ -47,6 +48,12 @@ through a resonant pole-mixing filter (LP4, LP2, LP1Notch, Notch, BP2, HP1LP3 or
 to 16, aimed at a human player on a MIDI keyboard instead of an autonomous harmonic organism.
 Cutoff, Resonance, Material, Breath and Pitch each carry their own Ornstein-Uhlenbeck wander plus
 an independent per-voice LFO; harmony (regions, chord sets, a bass pedal) lives entirely in Lua.
+
+## Birdsynth
+Lua-scripted bird voice for ambients that suggest birds and other animals: a syrinx model with
+two labia, a shared vocal tract (trachea, oral-esophageal cavity, formants, beak), beak
+percussion, air absorption over distance and a reverb per environment. Scripts define the bird
+and its calls and sing them from callbacks; a timeline library plays sequences and bouts.
 
 ## Delay
 Feedback delay with host-synced or free time, low/high/all-pass filtering in

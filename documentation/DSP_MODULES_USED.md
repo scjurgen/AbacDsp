@@ -50,6 +50,9 @@ Scope: only `documentation/*/*.cpp` (and nested) files that `#include` a
 | Numbers/Convert.h | KarplusStrongExplore.cpp, BpImpulseExplore.cpp, ResoVoiceExplore.cpp | KarplusStrongExplore, BandpassImpulseExplore, ResoVoiceExplore | yes |
 | Wavetables/WaveTableOscillator.h | Wavetables/WavetablesExplore.cpp | WavetablesExplore | yes |
 | Wavetables/WaveTableStorage.h | Wavetables/WavetablesExplore.cpp | WavetablesExplore | yes |
+| AudioFile/SaveWav.h | BirdSynth/SyrinxExplore.cpp | SyrinxExplore | yes |
+| Generators/SyrinxNormalForm.h | BirdSynth/SyrinxCalibrate.cpp | SyrinxCalibrate | yes |
+| Generators/SyrinxOscillator.h | BirdSynth/SyrinxExplore.cpp | SyrinxExplore | yes |
 
 ## Not used by examples, but alive here
 

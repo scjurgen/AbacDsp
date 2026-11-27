@@ -10,6 +10,7 @@ DefineBird{
     tract = { reflection = 0.75 },
     beak = { gape_tracks_pitch = false, gape = 0.4 },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 0.8,
 }
 
 DefineNoise("noise1", { kind = "breath", duration = 0.1, level = 0.15 })

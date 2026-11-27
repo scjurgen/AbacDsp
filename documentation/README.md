@@ -23,6 +23,7 @@ all. See `TODO.md` for folders and algorithms still missing plots.
 | Folder | Kind | Covers |
 |---|---|---|
 | `Delays/` | documentation | One subfolder per class. `VariSpeedTapeDelay/`: wow/flutter baked into recorded pitch, octave-based transport-speed glide, write-side aliasing vs. ratio; `WobbleDelay/`: single-rate delay with Wow and Flutter on the read head, crossing clamp, retune glide, swept-tone spectrograms; `MultiTapDelay/`: whole-sample-only tap spacing |
+| `BirdSynth/` | documentation, generation, exploration | The bird voice of `examples/birdsynth`: the frozen Python prototype and its recording analysis; `SyrinxOscillator` limit cycle, pitch and glide; tract, sources and engine against the prototype; calibration tables (syrinx, reverb energy, air absorption); per-bird trims and the one-time preset comparison |
 | `ClassicBeats/` | generation | Original, copyright-free full-drumset MIDI grooves (Rock, Blues, Jazz Swing, Latin, Funk, Fusion, Hip-Hop, Progressive, Reggae, Pop, Soul) informed by aggregate statistics over reference packs, staged locally for later review before joining `MidiDrums/` |
 | `Diffuser/` | documentation | `DiffuserDelayChain`: Schroeder vs. Direct allpass magnitude flatness, echo-density growth vs. element count |
 | `DrumKit808/` | generation | Synthesizes a full TR-808-style drum kit into `samples/drums/808/` - a copyright-free alternative to a real recorded pack, see `samples/README.md` |

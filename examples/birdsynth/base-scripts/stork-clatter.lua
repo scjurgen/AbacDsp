@@ -8,6 +8,7 @@ DefineBird{
     mass_kg = 3.5,
     beak = { length_m = 0.19, mode_hz = 1700 },
     units = { time = "relative", pitch = "relative" },
+    trim_db = 3.9,
 }
 
 DefineNoise("noise1", { kind = "hiss", duration = 0.15, level = 0.25 })

@@ -627,7 +627,7 @@ inline void parseUnits(const TableReader& bird, ParsedBird& parsed)
     spec.massKg = r.real("mass_kg", {1e-5, 1e5}).value_or(spec.massKg);
     spec.baseFrequencyHz = r.real("base_frequency_hz", {1.0, 100000.0});
     spec.timeScale = r.real("time_scale", {0.01, 100.0});
-    spec.trimDb = r.real("trim_db", {-60.0, 24.0}).value_or(spec.trimDb);
+    spec.trimDb = r.real("trim_db", {-60.0, 48.0}).value_or(spec.trimDb);
     const auto section = [&r](const std::string_view key, const auto& parse)
     {
         if (r.has(key))
