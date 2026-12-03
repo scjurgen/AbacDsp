@@ -47,6 +47,7 @@ class SpectralDelayFilter
     void setCoefficient(const float a) noexcept
     {
         m_a = std::clamp(a, -0.999f, 0.999f);
+        m_closedForm = 1.f / (1.f + m_a * m_a2);
     }
 
     /// Inner delay in samples, 1 to maxStretch.
@@ -55,6 +56,7 @@ class SpectralDelayFilter
         m_stretch = std::clamp(stretch, 1.f, m_maxStretch);
         m_whole = wholeDelay(static_cast<double>(m_stretch));
         m_a2 = static_cast<float>(thiran(static_cast<double>(m_stretch)));
+        m_closedForm = 1.f / (1.f + m_a * m_a2);
     }
 
     /// Stretch with theta = pi at hz: there a positive coefficient has its group-delay maximum, a fractional
@@ -172,7 +174,7 @@ class SpectralDelayFilter
         float v{};
         if (m_whole == 0) [[unlikely]]
         {
-            u = (x - m_a * carry) / (1.f + m_a * m_a2);
+            u = (x - m_a * carry) * m_closedForm;
             v = u;
         }
         else
@@ -197,6 +199,7 @@ class SpectralDelayFilter
     size_t m_write{0};
     float m_a{0.f};
     float m_a2{0.f};
+    float m_closedForm{1.f};
     float m_stretch{1.f};
 };
 

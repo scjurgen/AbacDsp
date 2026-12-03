@@ -43,8 +43,8 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Pink noise filter (musicdsp)](https://www.musicdsp.org/en/latest/Filters/76-pink-noise-filter.html) | `PinkFilter.h`, Paul Kellett's pole sets |
 | [Pink noise](https://en.wikipedia.org/wiki/Pink_noise) | `PinkFilter.h` |
 | [Memoryless nonlinearities (JOS)](https://ccrma.stanford.edu/~jos/pasp/Memoryless_Nonlinearities.html) | `Distortion.h` |
-| [Parker, Efficient dispersion generation structures for spring reverb emulation (EURASIP JASP 2011)](https://doi.org/10.1155/2011/646134) | `SpectralDelayFilter.h`. Stretched allpass cascade and its group delay (eq. 2 to 4); open access, CC BY. |
-| [Gamper, Parker, Välimäki, Automated calibration of a parametric spring reverb model (DAFx-11)](https://www.dafx.de/paper-archive/2011/Papers/39_e.pdf) | `documentation/Reverbs/Spring/`. Fractional stretch, the KA-1210 spring values. |
+| [Parker, Efficient dispersion generation structures for spring reverb emulation (EURASIP JASP 2011)](https://doi.org/10.1155/2011/646134) | `SpectralDelayFilter.h`, `SpringReverb.h`. Stretched allpass cascade and its group delay (eq. 2 to 4), the C_lf and C_hf loops; open access, CC BY. |
+| [Gamper, Parker, Välimäki, Automated calibration of a parametric spring reverb model (DAFx-11)](https://www.dafx.de/paper-archive/2011/Papers/39_e.pdf) | `SpringReverb.h`, `documentation/Reverbs/Spring/`. Fractional stretch, the 40 Hz DC blocker in the loop, the wide-band series decaying 1.3 times slower, the KA-1210 spring values. |
 | [Koren, Improved vacuum-tube models for SPICE simulations (Glass Audio 1996)](https://www.normankoren.com/Audio/Tubemodspice_article.html) | `KorenTube.h`, `TriodeStage.h`, `PushPullPowerStage.h`. Triode and pentode equations, 12AX7 / 12AT7 / 6L6GC parameters. Personal site, snapshot in the notes below. |
 | [Pakarinen, Yeh, A review of digital techniques for modeling vacuum-tube guitar amplifiers (CMJ 2009), doi:10.1162/comj.2009.33.2.85](https://doi.org/10.1162/comj.2009.33.2.85) | `GridCoupling.h`. Grid current, coupling capacitors, bias shift and blocking. |
 | [Parker, Zavalishin, Le Bivic, Reducing the aliasing of nonlinear waveshaping using continuous-time convolution (DAFx-16)](https://www.dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf) | `TabulatedCurve.h`. First-order antiderivative antialiasing. |
@@ -68,6 +68,10 @@ Stable, broad, and worth knowing about independently of any one class.
 | --- | --- |
 | [Schroeder allpass sections (JOS)](https://ccrma.stanford.edu/~jos/pasp/Schroeder_Allpass_Sections.html) | `SchroederAllpass.h`, `SchroederDiffuser.h` |
 | [FDN reverberation (JOS)](https://ccrma.stanford.edu/~jos/pasp/FDN_Reverberation.html) | `FdnTankRef.h`, `FdnReverb.h`, `FdnTankGlide.h` |
+| [DC blocker (JOS)](https://ccrma.stanford.edu/~jos/filters/DC_Blocker.html) | `SpringReverb.h` |
+| [Butterworth filter](https://en.wikipedia.org/wiki/Butterworth_filter) | `SpringReverb.h`, the Q of the 8th-order lowpass |
+| [Givens rotation](https://en.wikipedia.org/wiki/Givens_rotation) | `SpringReverb.h`, the near-identity coupling of the springs |
+| [de Soras, Denormal numbers in floating point signal processing applications (2005)](https://ldesoras.fr/doc/articles/denormal-en.pdf) | `SpringReverb.h`, constant value addition (section 3.2.3). Personal site, snapshot in the notes below. |
 | [Hadamard matrix](https://en.wikipedia.org/wiki/Hadamard_matrix) | `HadamardFeed.h`, on why an orthogonal mix makes decay a single scalar |
 | [Interaural time difference](https://en.wikipedia.org/wiki/Interaural_time_difference) | `FdnTankSpicedBase.h`, on the 0.33 ms ceiling for stereo taps |
 
@@ -130,6 +134,9 @@ Cited by author and year rather than URL, being paywalled or journal-hosted:
 
 - `normankoren.com/Audio/Tubemodspice_article.html` is a personal site, cited from `KorenTube.h`. Snapshot:
   `web.archive.org/web/20261101192455/https://www.normankoren.com/Audio/Tubemodspice_article.html`.
+- `ldesoras.fr/doc/articles/denormal-en.pdf` is a personal site (moved from `ldesoras.free.fr`), cited from
+  `SpringReverb.h`. Snapshot, checked 2026-12-03:
+  `web.archive.org/web/20241118042435/https://ldesoras.fr/doc/articles/denormal-en.pdf`.
 - `doi.org/10.1162/comj.2009.33.2.85` resolves to MIT Press, which answers 403 to scripts; the DOI was checked
   through Crossref (title, journal 33(2)) on 2026-12-03.
 

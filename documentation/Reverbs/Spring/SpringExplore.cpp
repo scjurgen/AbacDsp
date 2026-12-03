@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <complex>
 #include <format>
@@ -25,6 +26,7 @@
 #include "Filters/Biquad.h"
 #include "Filters/SpectralDelayFilter.h"
 #include "Reverbs/FdnTankSpiced.h"
+#include "Reverbs/SpringReverb.h"
 
 using namespace AbacDsp;
 
@@ -481,6 +483,183 @@ struct Structure
     Signal (*run)(const Signal&);
 };
 
+// Part 2: the SpringReverb class.
+
+SpringReverb::Tank leemTank(const size_t springs)
+{
+    // spring 1 as in part 1 with its wide-band series; spring 2 7 % longer, fC 5 % lower, as there
+    SpringReverb::Tank tank{};
+    tank.springCount = springs;
+    tank.springs[1] = {kTd * 1.07f, kTransition * 0.95f, kSections, kCoefficient, 200, -0.6f};
+    return tank;
+}
+
+Signal tankResponse(SpringReverb& reverb, const Signal& in)
+{
+    reverb.reset();
+    Signal out(in.size());
+    for (size_t n = 0; n < in.size(); ++n)
+    {
+        out[n] = reverb.step(in[n]);
+    }
+    return out;
+}
+
+/// T60 at hz from the energy in 50 ms windows over [from, to) s, after three bandpass sections (Q 8) at hz.
+double measuredT60(const Signal& h, const float hz, const double from, const double to)
+{
+    std::array<Biquad<BiquadFilterType::BandPass>, 3> band{};
+    for (auto& section : band)
+    {
+        section.computeCoefficients(kFs, hz, 8.f, 0.f);
+    }
+    constexpr size_t window{2400};
+    std::vector<double> db;
+    double energy{0.0};
+    for (size_t n = 0; n < h.size(); ++n)
+    {
+        float v = h[n];
+        for (auto& section : band)
+        {
+            v = section.singleStepBandPass(v);
+        }
+        energy += static_cast<double>(v) * v;
+        if ((n + 1) % window == 0)
+        {
+            db.push_back(10.0 * std::log10(energy + 1e-300));
+            energy = 0.0;
+        }
+    }
+    const auto a = static_cast<size_t>(from * kFs / window);
+    const auto b = static_cast<size_t>(to * kFs / window);
+    double sx{0.0};
+    double sy{0.0};
+    double sxx{0.0};
+    double sxy{0.0};
+    for (size_t i = a; i < b; ++i)
+    {
+        const auto x = static_cast<double>(i);
+        sx += x;
+        sy += db[i];
+        sxx += x * x;
+        sxy += x * db[i];
+    }
+    const auto n = static_cast<double>(b - a);
+    const double dbPerWindow = (n * sxy - sx * sy) / (n * sxx - sx * sx);
+    return -60.0 / dbPerWindow * window / kFs;
+}
+
+/// T60 at hz in theory: the pass there (delay line plus one cascade) over -log10 of the loop gain, times 3.
+double theoryT60(const SpringReverb& reverb, const double hz)
+{
+    const double w = 2.0 * std::numbers::pi * hz / kFs;
+    const double pass = (static_cast<double>(reverb.lowLineSamples(0)) + reverb.lowFilter(0).groupDelay(w)) / kFs;
+    return -3.0 * pass / std::log10(reverb.lowLoopGain(0, hz));
+}
+
+void writeTank(const std::string& dir)
+{
+    SpringReverb reverb{kFs, {}};
+    const SpringReverb::Decay flat{kT60Seconds, 1.f, 1.3f};
+    const SpringReverb::Decay damped{kT60Seconds, 0.5f, 1.3f};
+    const Signal pulse = impulse();
+    reverb.setTank(leemTank(1));
+    reverb.setDecay(flat);
+    const Signal one = tankResponse(reverb, pulse);
+    writeSpectrogram(dir + "/sp_tank_one.grid", one);
+    reverb.setTank(leemTank(2));
+    const Signal two = tankResponse(reverb, pulse);
+    writeSpectrogram(dir + "/sp_tank_two.grid", two);
+    reverb.setDecay(damped);
+    writeSpectrogram(dir + "/sp_tank_two_damped.grid", tankResponse(reverb, pulse));
+    double energy{0.0};
+    for (const float v : two)
+    {
+        energy += static_cast<double>(v) * v;
+    }
+    std::cout << std::format("tank, two springs: impulse response energy {:.4f} ({:.1f} dB)\n", energy,
+                             10.0 * std::log10(energy));
+
+    // decay against frequency, main series alone
+    auto lowOnly = leemTank(1);
+    lowOnly.springs[0].highSections = 0;
+    reverb.setTank(lowOnly);
+    std::ofstream out(dir + "/sp_tank_decay.txt");
+    out << "@New plot: title=\"T60 of one spring (main series), loop gain set for 1.73 s\" labelx=\"frequency (Hz)\" "
+           "labely=\"s\" miny=0\n";
+    const Signal longPulse = []
+    {
+        Signal x(3 * static_cast<size_t>(kFs), 0.f);
+        x[0] = 1.f;
+        return x;
+    }();
+    for (const auto& [decay, name] : {std::pair{flat, "flat loop gain (ratio 1)"}, std::pair{damped, "ratio 0.5"}})
+    {
+        reverb.setDecay(decay);
+        out << "#theory, " << name << "\n";
+        for (double hz = 100.0; hz <= 4300.0; hz += 25.0)
+        {
+            out << hz << " " << theoryT60(reverb, hz) << "\n";
+        }
+        const Signal h = tankResponse(reverb, longPulse);
+        out << "#measured, " << name << "\n";
+        std::cout << "decay, " << name << ":";
+        for (const float hz : {250.f, 500.f, 1000.f, 2000.f, 3000.f, 3600.f, 4000.f, 4300.f})
+        {
+            const double measured = measuredT60(h, hz, 0.3, 2.8);
+            out << hz << " " << measured << "\n";
+            std::cout << std::format(" {:.0f} Hz {:.2f} s (theory {:.2f})", hz, measured,
+                                     theoryT60(reverb, static_cast<double>(hz)));
+        }
+        std::cout << "\n";
+    }
+
+    // no subnormals in a long tail
+    reverb.setTank(leemTank(2));
+    reverb.setDecay(flat);
+    size_t subnormals{0};
+    float last{0.f};
+    for (size_t n = 0; n < 40 * static_cast<size_t>(kFs); ++n)
+    {
+        last = reverb.step(n == 0 ? 1.f : 0.f);
+        subnormals += std::fpclassify(last) == FP_SUBNORMAL ? 1 : 0;
+    }
+    std::cout << std::format("tail of 40 s, two springs: {} subnormal samples, last |y| {:.1e}\n", subnormals,
+                             std::abs(last));
+
+    // cost on this machine, release build
+    struct Cost
+    {
+        const char* name;
+        size_t springs;
+        size_t high;
+    };
+    for (const auto& c : {Cost{"one spring, main series only", 1, 0}, Cost{"one spring, both series", 1, 200},
+                          Cost{"two springs, main series only", 2, 0}, Cost{"two springs, both series", 2, 200},
+                          Cost{"four springs, both series", 4, 200}})
+    {
+        auto tank = leemTank(c.springs);
+        for (size_t i = 0; i < c.springs; ++i)
+        {
+            tank.springs[i].highSections = c.high;
+        }
+        reverb.setTank(tank);
+        const Signal noise = decayingNoise();
+        float sink{0.f};
+        const auto start = std::chrono::steady_clock::now();
+        for (int pass = 0; pass < 4; ++pass)
+        {
+            for (const float v : noise)
+            {
+                sink += reverb.step(v);
+            }
+        }
+        const auto ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
+        std::cout << std::format("cost, {}: {:.0f} ns per sample (sink {:.1e})\n", c.name,
+                                 ns / (4.0 * static_cast<double>(noise.size())), static_cast<double>(sink));
+    }
+}
+
 void writeGroupDelay(const std::string& dir)
 {
     auto chain = springChain(kTransition);
@@ -587,5 +766,6 @@ int main(int argc, char** argv)
     }
     analyse("Reference: decaying Gaussian noise, same T60", lowpass(decayingNoise()));
     writeSpectrogram(dir + "/sp_pluck_dry.grid", lowpass(note));
+    writeTank(dir);
     return 0;
 }

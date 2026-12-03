@@ -1,14 +1,15 @@
 # Spring reverb structures
 
 Which reverb structure gives the sound of a spring, and can a dense feedback
-delay network (FDN) such as Eigenghost's be its base? `SpringExplore.cpp` runs
-six structures on one impulse and one plucked note and measures what makes a
-spring a spring: echoes that repeat at the round trip and stay distinct, each
-one a chirp.
+delay network (FDN) such as Eigenghost's be its base? Part 1 of
+`SpringExplore.cpp` runs six structures on one impulse and one plucked note and
+measures what makes a spring a spring: echoes that repeat at the round trip and
+stay distinct, each one a chirp. Part 2 checks the tank built from the answer.
 
 - `src/includes/Filters/SpectralDelayFilter.h`: the dispersion of one pass,
-  a cascade of stretched first-order allpasses (part 1, this folder).
-- `Reverbs/SpringReverb.h`: the tank (part 2, not written yet).
+  a cascade of stretched first-order allpasses (part 1).
+- `src/includes/Reverbs/SpringReverb.h`: the tank, one loop per spring with a
+  near-identity coupling (part 2).
 
 All numbers below come from `generated/summary.txt`.
 
@@ -145,12 +146,89 @@ spring, each with its own spectral delay filter, coupled by a near-identity
 matrix (2 springs measured here; 4 springs on a near-identity matrix not yet
 measured). A full Hadamard between springs is out.
 
-## Not in this comparison
+## Part 2: the tank
 
-Part 2 adds what the spring model has besides the chirps (Gamper et al.): the
-elliptic H_low instead of the Butterworth stand-in, the unstretched wide-band
-series C_hf, the DC blocker, the stretched resonator Heq, the pre-echo taps and
-the modulation of the delay line.
+`SpringReverb` follows the answer: per spring a C_lf loop (Parker 2011,
+figure 2) and optionally a C_hf loop (figure 3), the springs coupled by Givens
+rotations of a small angle, which keep the coupling orthogonal for any number
+of springs up to four. In each C_lf loop:
+
+1. input plus loop gain times the delay line,
+2. the 40 Hz DC blocker of Gamper et al., scaled by (1 + R) / 2 so that its
+   gain never exceeds 1 (the textbook form reaches 2 / (1 + R) = 1.0026 at
+   Nyquist, which makes a 1 ms loop with a 100 s decay grow; a unit test
+   holds the loop gain below the setting at every frequency),
+3. the spectral delay filter, whose output is the loop's output, through an
+   8th-order Butterworth lowpass at fC,
+4. a one-pole damping and the delay line (round trip minus the cascade's DC
+   delay).
+
+C_hf is the same loop with 200 unstretched sections (a = -0.6) and no lowpass,
+mixed in at -30 dB. Its loop gain is that of C_lf to the power 1 / 1.3: Gamper
+et al. take the wide-band series to decay 30 % slower per pulse.
+
+Two choices of mine, not from the papers:
+- The damping is set as a ratio. With a flat loop gain, as in the papers, fC
+  rings longest, because a pass takes 48 ms longer there. The ratio scales
+  the T60 at fC (1: no damping).
+- A constant 1e-18 is added at every cascade input (de Soras 2005, section
+  3.2.3), and the DC blocker's state is flushed below 1e-15. This keeps the
+  loops out of subnormals.
+
+![tank impulse responses](sp_tank.png)
+
+The tank's impulse responses up to 12 kHz: one spring with the wide-band series
+(the faint chirps above fC, falling in frequency), two springs coupled by
+0.1 rad (impulse response energy -6.2 dB), and the same with the T60 at fC
+halved.
+
+![tank decay](sp_tank_decay.png)
+
+T60 against frequency of one spring's main series, the loop gain set for
+1.73 s. The theory is -3 pass(f) / log10 g(f), where the pass is the delay
+line plus the cascade's group delay and g is the loop gain with damping and
+DC blocker. It is measured from the energy in 50 ms windows over 0.3 to 2.8 s
+after three bandpass sections (Q 8):
+
+| Frequency | Flat (ratio 1) | Theory | Ratio 0.5 | Theory |
+| --- | --- | --- | --- | --- |
+| 250 Hz | 1.64 s | 1.64 | 1.64 s | 1.63 |
+| 500 Hz | 1.71 s | 1.71 | 1.68 s | 1.68 |
+| 1000 Hz | 1.74 s | 1.74 | 1.63 s | 1.63 |
+| 2000 Hz | 1.82 s | 1.79 | 1.44 s | 1.42 |
+| 3000 Hz | 2.01 s | 1.99 | 1.29 s | 1.28 |
+| 3600 Hz | 2.45 s | 2.38 | 1.39 s | 1.36 |
+| 4000 Hz | 2.93 s | 2.91 | 1.54 s | 1.54 |
+| 4300 Hz | 3.05 s | 3.15 | 1.55 s | 1.57 |
+
+Measured and theory agree within 3.2 %. The flat loop gain lets fC ring 1.8 times
+longer than the lows, the ratio 0.5 halves that, but a one-pole does not follow
+the group delay's shape: it also shortens 2 to 3 kHz, to 1.29 s at 3 kHz. Below
+250 Hz the DC blocker shortens the decay.
+
+A tail of 40 s (two springs, both series) has no subnormal sample; the last
+output is 1.0e-18, the offset.
+
+Cost per sample on the Mac (release build, the explore program):
+
+| Tank | ns per sample |
+| --- | --- |
+| One spring, main series only | 154 |
+| One spring, both series | 871 |
+| Two springs, main series only | 331 |
+| Two springs, both series | 1766 |
+| Four springs, both series | 3455 |
+
+The wide-band series costs 4.7 times the main series (717 against 154 ns): its 200 sections are
+first-order allpasses whose arithmetic forms one serial chain. That is the
+cost to weigh before keeping C_hf; Parker's straightened and multirate forms
+cut both series.
+
+## Not in this model
+
+The stretched resonator Heq, the pre-echo taps, the random modulation of the
+delay line and the elliptic H_low of the papers. The modulation is left out on
+purpose: it is added only if the springs sound too regular.
 
 ## Running
 
@@ -176,3 +254,8 @@ Builds `SpringExplore`, writes `generated/` (gitignored: text data, grids and
   2009: the spectral delay filter.
 - J. S. Abel, P. Huang, "A simple, robust measure of reverberation echo
   density", AES 121st Convention, 2006: the normalised echo density.
+- L. de Soras, "Denormal numbers in floating point signal processing
+  applications", 2005, https://ldesoras.fr/doc/articles/denormal-en.pdf
+  (snapshot:
+  https://web.archive.org/web/20241118042435/https://ldesoras.fr/doc/articles/denormal-en.pdf):
+  constant value addition.
