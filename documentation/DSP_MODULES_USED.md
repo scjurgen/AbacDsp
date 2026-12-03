@@ -32,6 +32,11 @@ Scope: only `documentation/*/*.cpp` (and nested) files that `#include` a
 | Filters/LinkwitzRileySplit.h | Filters/LinkwitzRileySplit/LinkwitzRileySplitExplore.cpp | LinkwitzRileySplitExplore | yes |
 | Filters/OnePoleFilter.h | Filters/OnePoleFilter/OnePoleExplore.cpp, Parameters/OnePoleSmootherExplore.cpp | OnePoleExplore, OnePoleSmootherExplore | yes |
 | Filters/TunedComb.h | Filters/TunedComb/TunedCombExplore.cpp | TunedCombExplore | yes |
+| NonLinear/KorenTube.h | NonLinear/TubeStages/TubeStagesExplore.cpp | TubeStagesExplore | yes |
+| NonLinear/GridCoupling.h | NonLinear/TubeStages/TubeStagesExplore.cpp | TubeStagesExplore | yes |
+| NonLinear/TabulatedCurve.h | NonLinear/TubeStages/TubeStagesExplore.cpp | TubeStagesExplore | yes |
+| NonLinear/TriodeStage.h | NonLinear/TubeStages/TubeStagesExplore.cpp | TubeStagesExplore | yes |
+| NonLinear/PushPullPowerStage.h | NonLinear/TubeStages/TubeStagesExplore.cpp | TubeStagesExplore | yes |
 | Filters/CombResonator.h | Filters/TunedComb/TunedCombExplore.cpp | TunedCombExplore | yes |
 | Filters/PeakTunedPoleMixing.h | Filters/PoleMixing/PeakTunedExplore.cpp | PeakTunedExplore | yes |
 | Filters/PoleMixingFilter.h | Filters/PoleMixing/PoleMixingExplore.cpp | PoleMixingExplore | yes |
@@ -67,6 +72,8 @@ indirect) but do get compiled and exercised by a documentation program.
 | Filters/BiquadResoBPParallelSIMD.h | standalone SIMD alternative, no example uses it | BpImpulseExplore, BandpassImpulsePerformance (this is literally its performance-comparison benchmark) |
 | Filters/BiquadResoBandPassParallel.h | same | BpImpulseExplore, BandpassImpulsePerformance |
 | Filters/TunedComb.h | no example includes it | TunedCombExplore |
+| NonLinear/TriodeStage.h, NonLinear/PushPullPowerStage.h | new, no example includes them yet (jaypacks-dwarf-dsp ports them) | TubeStagesExplore |
+| NonLinear/KorenTube.h, NonLinear/GridCoupling.h, NonLinear/TabulatedCurve.h | only through the two stages | TubeStagesExplore |
 | Generators/Excitation.h | superseded by ExcitationTechnique.h in the examples | BpImpulseExplore |
 | Generators/RandomStyle/VelvetCrackle.h | no example includes it | VelvetNoise |
 

@@ -43,6 +43,9 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Pink noise filter (musicdsp)](https://www.musicdsp.org/en/latest/Filters/76-pink-noise-filter.html) | `PinkFilter.h`, Paul Kellett's pole sets |
 | [Pink noise](https://en.wikipedia.org/wiki/Pink_noise) | `PinkFilter.h` |
 | [Memoryless nonlinearities (JOS)](https://ccrma.stanford.edu/~jos/pasp/Memoryless_Nonlinearities.html) | `Distortion.h` |
+| [Koren, Improved vacuum-tube models for SPICE simulations (Glass Audio 1996)](https://www.normankoren.com/Audio/Tubemodspice_article.html) | `KorenTube.h`, `TriodeStage.h`, `PushPullPowerStage.h`. Triode and pentode equations, 12AX7 / 12AT7 / 6L6GC parameters. Personal site, snapshot in the notes below. |
+| [Pakarinen, Yeh, A review of digital techniques for modeling vacuum-tube guitar amplifiers (CMJ 2009), doi:10.1162/comj.2009.33.2.85](https://doi.org/10.1162/comj.2009.33.2.85) | `GridCoupling.h`. Grid current, coupling capacitors, bias shift and blocking. |
+| [Parker, Zavalishin, Le Bivic, Reducing the aliasing of nonlinear waveshaping using continuous-time convolution (DAFx-16)](https://www.dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf) | `TabulatedCurve.h`. First-order antiderivative antialiasing. |
 | [Digital audio resampling (JOS)](https://ccrma.stanford.edu/~jos/resample/) | `Sinc/SincFilter.h` |
 | [Modal representation (JOS)](https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html) | `BiquadResoBandPassParallel.h`, `ResoGenerator.h` |
 | [AoS and SoA](https://en.wikipedia.org/wiki/AoS_and_SoA) | `BiquadResoBPParallelSIMD.h`, `ResoParallelSIMD.h` |
@@ -118,6 +121,11 @@ Cited by author and year rather than URL, being paywalled or journal-hosted:
 - `earlevel.com/main/2012/05/04/a-wavetable-oscillator-part-1/` is a personal site, cited from `WaveTableStorage.h` and
   `WaveTableOscillator.h`. Snapshot:
   `web.archive.org/web/20260418094159/https://www.earlevel.com/main/2012/05/04/a-wavetable-oscillator-part-1/`.
+
+- `normankoren.com/Audio/Tubemodspice_article.html` is a personal site, cited from `KorenTube.h`. Snapshot:
+  `web.archive.org/web/20261101192455/https://www.normankoren.com/Audio/Tubemodspice_article.html`.
+- `doi.org/10.1162/comj.2009.33.2.85` resolves to MIT Press, which answers 403 to scripts; the DOI was checked
+  through Crossref (title, journal 33(2)) on 2026-12-03.
 
 - `ccrma.stanford.edu/~jos/pasp/Vibrato.html` - 404. Use `Vibrato_Simulation.html`.
 - `ccrma.stanford.edu/~jos/pasp/Feedback_Delay_Networks.html` - 404. Use
