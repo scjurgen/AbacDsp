@@ -122,7 +122,7 @@ passing the ideal transformer as DC; a real output transformer would let it
 decay through its primary inductance. The offset is gone with the charge.
 
 The plate-fed triode (38k through 22 nF into 1M), 200 ms of 20 V: the
-coupling capacitor charges to 16.34 V within the first periods (the grid
+coupling capacitor charges to 16.35 V within the first periods (the grid
 peaks are clamped near the cathode), and discharges with 22.8 ms afterwards.
 The cathode first rises (0.214 V) and then falls, because the shifted bias
 cuts the average plate current; it recovers with the 20.5 ms of Rk and Ck.
@@ -171,8 +171,8 @@ replace a two-dimensional one.
 
 ## Cost
 
-Statistics only, on the machine that ran the summary (they vary by a few
-percent from run to run): triode 14.4 ns per sample, power amp 147.6 ns per
+Statistics only, on the machine that ran the summary (they vary by about
+ten percent from run to run): triode 16.1 ns per sample, power amp 152.0 ns per
 sample (two table lookups per Newton step, a few steps per sample). Building
-the tables takes 5.5 ms (triode) and 38.2 ms (power amp); the classes
+the tables takes 5.4 ms (triode) and 36.9 ms (power amp); the classes
 allocate only there.

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <vector>
@@ -158,7 +159,13 @@ TEST(PushPullPowerStageTest, resetRestoresTheRestState)
     sut.reset();
     EXPECT_EQ(sut.capacitorVoltageA(), 0.0);
     EXPECT_EQ(sut.capacitorVoltageB(), 0.0);
-    EXPECT_NEAR(sut.step(0.f), 0.f, 1e-6f);
+    // the rest values of the tables are subtracted, so silence stays exactly silent (no drift of the states)
+    float largest{0.f};
+    for (size_t n = 0; n < 48000; ++n)
+    {
+        largest = std::max(largest, std::abs(sut.step(0.f)));
+    }
+    EXPECT_EQ(largest, 0.f);
 }
 
 }
