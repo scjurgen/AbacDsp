@@ -490,7 +490,7 @@ struct StereoRun
 };
 
 [[nodiscard]] StereoRun runChorus(const std::vector<float>& in, const float speed, const float depth,
-                                 const SideVoicing voicing = SideVoicing::Individual)
+                                  const SideVoicing voicing = SideVoicing::Individual)
 {
     TwinAmp amp{kFs, voicing};
     amp.setReverb(0.0f);
@@ -782,4 +782,223 @@ TEST(JaysTwinImplTest, ToneKnobsAreBipolarAroundTheAmpsNoon)
             EXPECT_EQ(out(i, 1), expectedRight);
         }
     }
+}
+
+namespace
+{
+constexpr size_t kImplBlock{16};
+constexpr size_t kWarmup{kSecond};
+constexpr size_t kDelayedSamples{4800};
+
+struct ImplRender
+{
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+/// A silent warm-up (the knobs' glides settle), a chord burst of 0.1 s, then 1.5 s of silence; returns from the burst.
+template <typename Setup>
+[[nodiscard]] ImplRender renderImpl(Setup&& setup)
+{
+    JaysTwinImpl<kImplBlock> impl{kFs};
+    setup(impl);
+    const auto burst = chord(kSecond / 10, 0.25);
+    const size_t total = kWarmup + kSecond / 10 + 3 * kSecond / 2;
+    ImplRender out;
+    AbacDsp::AudioBuffer<2, kImplBlock> in;
+    AbacDsp::AudioBuffer<2, kImplBlock> block;
+    for (size_t start = 0; start < total; start += kImplBlock)
+    {
+        for (size_t i = 0; i < kImplBlock; ++i)
+        {
+            const size_t n = start + i;
+            const float x = n >= kWarmup && n < kWarmup + burst.size() ? burst[n - kWarmup] : 0.0f;
+            in(i, 0) = x;
+            in(i, 1) = x;
+        }
+        impl.processBlock(in, block);
+        for (size_t i = 0; i < kImplBlock; ++i)
+        {
+            if (start + i >= kWarmup)
+            {
+                out.left.push_back(block(i, 0));
+                out.right.push_back(block(i, 1));
+            }
+        }
+    }
+    return out;
+}
+
+[[nodiscard]] double largestDifference(const ImplRender& a, const ImplRender& b, const size_t from, const size_t to)
+{
+    double worst = 0.0;
+    for (size_t i = from; i < to; ++i)
+    {
+        worst = std::max({worst, static_cast<double>(std::abs(a.left[i] - b.left[i])),
+                          static_cast<double>(std::abs(a.right[i] - b.right[i]))});
+    }
+    return worst;
+}
+
+void setDelayOn(JaysTwinImpl<kImplBlock>& impl)
+{
+    impl.setDelayLeft(100.0f);
+    impl.setDelayRight(100.0f);
+    impl.setDelayMix(10.0f);
+    impl.setDelayParallel(0.0f);
+    impl.setDelayCross(0.0f);
+}
+}
+
+TEST(JaysTwinImplTest, BothDelaysAreInvisibleAtMixZeroWhateverTheirOtherKnobs)
+{
+    const auto plain = renderImpl([](auto&) {});
+    const auto knobbed = renderImpl(
+        [](auto& impl)
+        {
+            impl.setDelayLeft(5000.0f);
+            impl.setDelayRight(7000.0f);
+            impl.setDelayTone(10.0f);
+            impl.setDelayParallel(10.0f);
+            impl.setDelayCross(10.0f);
+            impl.setSlapTime(-200.0f);
+            impl.setSlapSpread(3.0f);
+        });
+    EXPECT_EQ(largestDifference(plain, knobbed, 0, plain.left.size()), 0.0);
+}
+
+TEST(JaysTwinImplTest, ThePositiveSlapTimePutsTheEchoOnTheRightSpeakerOnly)
+{
+    const auto plain = renderImpl([](auto&) {});
+    const auto slapped = renderImpl(
+        [](auto& impl)
+        {
+            impl.setSlapTime(100.0f);
+            impl.setSlapMix(10.0f);
+            impl.setSlapSpread(10.0f);
+        });
+    for (size_t i = 0; i < plain.left.size(); ++i)
+    {
+        ASSERT_EQ(slapped.left[i], plain.left[i]) << i;
+    }
+    for (size_t i = 0; i < kDelayedSamples; ++i)
+    {
+        ASSERT_NEAR(slapped.right[i], 0.0f, 1e-6f) << "the dry sound is gone at Mix 10, the echo has not arrived";
+    }
+    for (size_t i = kDelayedSamples; i < plain.left.size(); ++i)
+    {
+        const float expected = 0.5f * (plain.left[i - kDelayedSamples] + plain.right[i - kDelayedSamples]);
+        ASSERT_NEAR(slapped.right[i], expected, 1e-5f) << i;
+    }
+}
+
+TEST(JaysTwinImplTest, TheNegativeSlapTimePutsTheEchoOnTheLeftSpeakerOnly)
+{
+    const auto plain = renderImpl([](auto&) {});
+    const auto slapped = renderImpl(
+        [](auto& impl)
+        {
+            impl.setSlapTime(-100.0f);
+            impl.setSlapMix(10.0f);
+            impl.setSlapSpread(10.0f);
+        });
+    for (size_t i = 0; i < plain.right.size(); ++i)
+    {
+        ASSERT_EQ(slapped.right[i], plain.right[i]) << i;
+    }
+    for (size_t i = kDelayedSamples; i < plain.left.size(); ++i)
+    {
+        const float expected = 0.5f * (plain.left[i - kDelayedSamples] + plain.right[i - kDelayedSamples]);
+        ASSERT_NEAR(slapped.left[i], expected, 1e-5f) << i;
+    }
+}
+
+TEST(JaysTwinImplTest, TheSlapSpreadKnobGivesTheOtherSpeakerAShare)
+{
+    const auto slapped = renderImpl(
+        [](auto& impl)
+        {
+            impl.setSlapTime(100.0f);
+            impl.setSlapMix(10.0f);
+            impl.setSlapSpread(0.0f);
+        });
+    for (size_t i = kDelayedSamples; i < slapped.left.size(); ++i)
+    {
+        ASSERT_NEAR(slapped.left[i], slapped.right[i], 1e-5f) << "spread 0 is a mono slap";
+    }
+}
+
+TEST(JaysTwinImplTest, TheDelayEchoesAfterItsTimeAndNotBefore)
+{
+    const auto off = renderImpl([](auto&) {});
+    const auto on = renderImpl([](auto& impl) { setDelayOn(impl); });
+    EXPECT_EQ(largestDifference(off, on, 0, kDelayedSamples), 0.0);
+    EXPECT_GT(largestDifference(off, on, kDelayedSamples, 2 * kDelayedSamples), 0.01);
+}
+
+TEST(JaysTwinImplTest, TheDelayToneKnobChangesTheEchoNotTheDrySound)
+{
+    const auto dark = renderImpl(
+        [](auto& impl)
+        {
+            setDelayOn(impl);
+            impl.setDelayTone(0.0f);
+        });
+    const auto bright = renderImpl(
+        [](auto& impl)
+        {
+            setDelayOn(impl);
+            impl.setDelayTone(10.0f);
+        });
+    EXPECT_EQ(largestDifference(dark, bright, 0, kDelayedSamples), 0.0);
+    EXPECT_GT(largestDifference(dark, bright, kDelayedSamples, 2 * kDelayedSamples), 0.001);
+}
+
+TEST(JaysTwinImplTest, TheParallelAndCrossKnobsFeedTheSecondEchoOnly)
+{
+    const auto none = renderImpl([](auto& impl) { setDelayOn(impl); });
+    for (const bool cross : {false, true})
+    {
+        const auto fed = renderImpl(
+            [cross](auto& impl)
+            {
+                setDelayOn(impl);
+                cross ? impl.setDelayCross(8.0f) : impl.setDelayParallel(8.0f);
+            });
+        EXPECT_EQ(largestDifference(none, fed, 0, 2 * kDelayedSamples), 0.0) << cross;
+        EXPECT_GT(largestDifference(none, fed, 2 * kDelayedSamples, 3 * kDelayedSamples), 0.001) << cross;
+    }
+}
+
+TEST(JaysTwinImplTest, TheDelayTimesLeftAndRightAreIndependent)
+{
+    const auto off = renderImpl([](auto&) {});
+    const auto on = renderImpl(
+        [](auto& impl)
+        {
+            setDelayOn(impl);
+            impl.setDelayRight(150.0f);
+        });
+    constexpr size_t kRightEcho{7200};
+    constexpr size_t kInterpolationReach{4};
+    for (size_t i = 0; i < kRightEcho - kInterpolationReach; ++i)
+    {
+        ASSERT_EQ(on.right[i], off.right[i]) << i;
+    }
+    for (size_t i = 0; i < kDelayedSamples - kInterpolationReach; ++i)
+    {
+        ASSERT_EQ(on.left[i], off.left[i]) << i;
+    }
+    double leftEcho = 0.0;
+    double rightEcho = 0.0;
+    for (size_t i = kDelayedSamples; i < kRightEcho; ++i)
+    {
+        leftEcho = std::max(leftEcho, static_cast<double>(std::abs(on.left[i] - off.left[i])));
+    }
+    for (size_t i = kRightEcho; i < kRightEcho + kDelayedSamples; ++i)
+    {
+        rightEcho = std::max(rightEcho, static_cast<double>(std::abs(on.right[i] - off.right[i])));
+    }
+    EXPECT_GT(leftEcho, 0.01);
+    EXPECT_GT(rightEcho, 0.01);
 }

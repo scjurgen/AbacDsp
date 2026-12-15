@@ -61,6 +61,15 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.addParameterListener("compressorMakeup", this);
         m_parameters.addParameterListener("chorusSpeed", this);
         m_parameters.addParameterListener("chorusDepth", this);
+        m_parameters.addParameterListener("slapTime", this);
+        m_parameters.addParameterListener("slapMix", this);
+        m_parameters.addParameterListener("slapSpread", this);
+        m_parameters.addParameterListener("delayLeft", this);
+        m_parameters.addParameterListener("delayRight", this);
+        m_parameters.addParameterListener("delayTone", this);
+        m_parameters.addParameterListener("delayMix", this);
+        m_parameters.addParameterListener("delayParallel", this);
+        m_parameters.addParameterListener("delayCross", this);
         m_parameters.addParameterListener("cabinet", this);
         m_parameters.addParameterListener("quality", this);
 
@@ -89,6 +98,15 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.removeParameterListener("compressorMakeup", this);
         m_parameters.removeParameterListener("chorusSpeed", this);
         m_parameters.removeParameterListener("chorusDepth", this);
+        m_parameters.removeParameterListener("slapTime", this);
+        m_parameters.removeParameterListener("slapMix", this);
+        m_parameters.removeParameterListener("slapSpread", this);
+        m_parameters.removeParameterListener("delayLeft", this);
+        m_parameters.removeParameterListener("delayRight", this);
+        m_parameters.removeParameterListener("delayTone", this);
+        m_parameters.removeParameterListener("delayMix", this);
+        m_parameters.removeParameterListener("delayParallel", this);
+        m_parameters.removeParameterListener("delayCross", this);
         m_parameters.removeParameterListener("cabinet", this);
         m_parameters.removeParameterListener("quality", this);
     }
@@ -366,6 +384,51 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("slapTime", 1), juce::String::fromUTF8("Slap Time"),
+            juce::NormalisableRange<float>(-250, 250, 1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 0) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("slapMix", 1), juce::String::fromUTF8("Slap Mix"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("slapSpread", 1), juce::String::fromUTF8("Slap Spread"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 10,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayLeft", 1), juce::String::fromUTF8("Delay Left"),
+            juce::NormalisableRange<float>(10, 10000, 1, 0.2, false), 320,
+            juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 0) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayRight", 1), juce::String::fromUTF8("Delay Right"),
+            juce::NormalisableRange<float>(10, 10000, 1, 0.2, false), 480,
+            juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 0) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayTone", 1), juce::String::fromUTF8("Delay Tone"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 6,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayMix", 1), juce::String::fromUTF8("Delay Mix"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayParallel", 1), juce::String::fromUTF8("Delay Parallel"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 3,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("delayCross", 1), juce::String::fromUTF8("Delay Cross"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID("cabinet", 1), juce::String::fromUTF8("Cabinet"),
             juce::StringArray{juce::String::fromUTF8("Jensen"), juce::String::fromUTF8("Bludotone")}, 0));
@@ -513,6 +576,60 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
              {
                  p.pluginRunner->setChorusDepth(v);
                  p.m_fileIo.updateParameter(PatchParameters::Id::chorusDepth, v);
+             }},
+            {"slapTime",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setSlapTime(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::slapTime, v);
+             }},
+            {"slapMix",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setSlapMix(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::slapMix, v);
+             }},
+            {"slapSpread",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setSlapSpread(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::slapSpread, v);
+             }},
+            {"delayLeft",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayLeft(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayLeft, v);
+             }},
+            {"delayRight",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayRight(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayRight, v);
+             }},
+            {"delayTone",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayTone(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayTone, v);
+             }},
+            {"delayMix",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayMix(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayMix, v);
+             }},
+            {"delayParallel",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayParallel(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayParallel, v);
+             }},
+            {"delayCross",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDelayCross(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::delayCross, v);
              }},
             {"cabinet",
              [](AudioPluginAudioProcessor& p, const float v)
@@ -679,6 +796,60 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         {
             const auto& range = m_parameters.getParameterRange("chorusDepth");
             float normalized = range.convertTo0to1(static_cast<float>(params.chorusDepth));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("slapTime"))
+        {
+            const auto& range = m_parameters.getParameterRange("slapTime");
+            float normalized = range.convertTo0to1(static_cast<float>(params.slapTime));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("slapMix"))
+        {
+            const auto& range = m_parameters.getParameterRange("slapMix");
+            float normalized = range.convertTo0to1(static_cast<float>(params.slapMix));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("slapSpread"))
+        {
+            const auto& range = m_parameters.getParameterRange("slapSpread");
+            float normalized = range.convertTo0to1(static_cast<float>(params.slapSpread));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayLeft"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayLeft");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayLeft));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayRight"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayRight");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayRight));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayTone"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayTone");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayTone));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayMix"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayMix");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayMix));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayParallel"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayParallel");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayParallel));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("delayCross"))
+        {
+            const auto& range = m_parameters.getParameterRange("delayCross");
+            float normalized = range.convertTo0to1(static_cast<float>(params.delayCross));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("cabinet"))

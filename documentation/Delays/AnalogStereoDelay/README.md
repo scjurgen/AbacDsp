@@ -5,7 +5,7 @@ Checks three classes of `src/includes/Delays/` and the `GlidingDelayLine` they s
 - `GlidingDelayLine`: delay line with a 4-point Hermite read whose delay moves at most 0.25 samples
   per sample towards its target, so a time change bends the pitch (read speed 0.75 to 1.25) and never clicks.
 - `SpectralRadiusStabiliser`: scales a 2x2 feedback matrix so its loop gain stays near 1.
-- `AnalogStereoDelay`: two lines (10 ms to 10 s) with a one-pole low-pass (tone) and a tanh in each loop. The
+- `AnalogStereoDelay`: two lines, each with its own time (10 ms to 10 s), with a one-pole low-pass (tone) and a tanh in each loop. The
   feedback is a matrix with a parallel part (L to L, R to R) and a cross part (L to R, R to L). Dry stays at full
   level, the echoes are added by the mix knob.
 - `SlapDelay`: one delay of up to 250 ms of the mean of both speakers. The sign of the time picks the speaker, the
@@ -33,10 +33,14 @@ is 2^0.15 = 1.11.
 
 ![Echo paths](asd_paths.png)
 
-A 0.5 impulse into the left input, delay 300 ms, tone at its brightest, peak per millisecond. Parallel feedback
-repeats on the left only. Cross feedback sends the second echo to the right, the third back to the left. The mixed
-case spreads over both sides. The first echo is 0.37 against the impulse of 0.5: the tone filter spreads the
-impulse (peak factor 0.79) and the tanh compresses it slightly. Each repeat gets the same.
+Left line 300 ms, right line 450 ms, tone at its brightest, peak per millisecond. The top plot feeds an impulse
+to both inputs with parallel feedback: each side repeats at its own time, left every 300 ms and right every
+450 ms, so the two rhythms drift against each other (they meet every 900 ms). The middle plot feeds the left input
+with cross feedback only: the echo goes left (300 ms), then right (750 ms, the sum of both times), then left again
+(1050 ms) and so on. The bottom plot mixes both parts and fills the grid of sums. With equal times on both lines a
+mono signal would give identical echoes on both sides, which is why each line has its own time. The first echo is
+0.37 against the impulse of 0.5: the tone filter spreads the impulse (peak factor 0.79) and the tanh compresses it
+slightly. Each repeat gets the same.
 
 ## Tone
 

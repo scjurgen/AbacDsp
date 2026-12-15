@@ -27,7 +27,7 @@ AnalogStereoDelay makeDelay(const float timeMs, const float tone, const float mi
                             const float cross)
 {
     AnalogStereoDelay delay{kSampleRate};
-    delay.setTimeMs(timeMs);
+    delay.setTimesMs(timeMs, timeMs);
     delay.setTone(tone);
     delay.setMix(mix);
     delay.setFeedback(parallel, cross);
@@ -117,6 +117,27 @@ TEST(AnalogStereoDelayTest, TheFirstEchoArrivesAfterTheTimeOnTheInputSideOnly)
     EXPECT_NEAR(windowSum(out.left, 2), 0.0, 1e-6);
 }
 
+TEST(AnalogStereoDelayTest, EachSideEchoesAtItsOwnTime)
+{
+    AnalogStereoDelay delay{kSampleRate};
+    delay.setTimesMs(100.0f, 150.0f);
+    delay.setTone(1.0f);
+    delay.setMix(1.0f);
+    delay.setFeedback(0.0f, 0.0f);
+    delay.reset();
+    const auto [leftIn, rightIn] = delay.step(0.01f, 0.01f);
+    static_cast<void>(leftIn);
+    static_cast<void>(rightIn);
+    std::vector<float> left(2 * kRepeat);
+    std::vector<float> right(2 * kRepeat);
+    for (size_t i = 0; i < left.size(); ++i)
+    {
+        std::tie(left[i], right[i]) = delay.step(0.0f, 0.0f);
+    }
+    EXPECT_EQ(std::ranges::max_element(left) - left.begin(), 4799);
+    EXPECT_EQ(std::ranges::max_element(right) - right.begin(), 7199);
+}
+
 TEST(AnalogStereoDelayTest, ParallelFeedbackRepeatsOnTheSameSideAtTheSetRatio)
 {
     auto delay = makeDelay(100.0f, 1.0f, 1.0f, 0.5f, 0.0f);
@@ -139,6 +160,29 @@ TEST(AnalogStereoDelayTest, CrossFeedbackSendsTheSecondEchoToTheOtherSide)
     EXPECT_NEAR(windowSum(out.left, 3), 0.0025, 1e-4);
 }
 
+TEST(AnalogStereoDelayTest, CrossFeedbackAddsTheTwoTimesAndParallelUsesTheSidesOwn)
+{
+    AnalogStereoDelay delay{kSampleRate};
+    delay.setTimesMs(100.0f, 150.0f);
+    delay.setTone(1.0f);
+    delay.setMix(1.0f);
+    delay.setFeedback(0.0f, 0.5f);
+    delay.reset();
+    Stereo out{std::vector<float>(5 * kRepeat), std::vector<float>(5 * kRepeat)};
+    for (size_t i = 0; i < out.left.size(); ++i)
+    {
+        std::tie(out.left[i], out.right[i]) = delay.step(i == 0 ? 0.01f : 0.0f, 0.0f);
+    }
+    const auto peakAt = [](const std::vector<float>& x, const size_t from, const size_t to)
+    {
+        return std::ranges::max_element(x.begin() + static_cast<std::ptrdiff_t>(from),
+                                        x.begin() + static_cast<std::ptrdiff_t>(to)) -
+               x.begin();
+    };
+    EXPECT_EQ(peakAt(out.left, 1, 2 * kRepeat), 4800);
+    EXPECT_EQ(peakAt(out.right, 0, 5 * kRepeat), 4800 + 7200);
+}
+
 TEST(AnalogStereoDelayTest, TheToneKnobDarkensTheRepeats)
 {
     auto dark = makeDelay(100.0f, 0.0f, 1.0f, 0.9f, 0.0f);
@@ -152,16 +196,16 @@ TEST(AnalogStereoDelayTest, TheTimeRunsFromTenMillisecondsToTenSeconds)
 {
     auto delay = makeDelay(1.0f, 1.0f, 1.0f, 0.0f, 0.0f);
     EXPECT_NEAR(delay.line(0).getDelaySamples(), 480.0f, 1e-3f);
-    delay.setTimeMs(99999.0f);
+    delay.setTimesMs(99999.0f, 0.0f);
     delay.reset();
     EXPECT_NEAR(delay.line(0).getDelaySamples(), 480000.0f, 1e-2f);
-    EXPECT_NEAR(delay.line(1).getDelaySamples(), 480000.0f, 1e-2f);
+    EXPECT_NEAR(delay.line(1).getDelaySamples(), 480.0f, 1e-3f);
 }
 
 TEST(AnalogStereoDelayTest, ALongTimeChangeGlidesAtTapeSpeedForSeconds)
 {
     auto delay = makeDelay(100.0f, 1.0f, 1.0f, 0.0f, 0.0f);
-    delay.setTimeMs(10000.0f);
+    delay.setTimesMs(10000.0f, 10000.0f);
     for (size_t i = 0; i < 48000; ++i)
     {
         std::ignore = delay.step(0.0f, 0.0f);

@@ -34,6 +34,15 @@ struct PatchParameters
         compressorMakeup   , // dial
         chorusSpeed        , // dial
         chorusDepth        , // dial
+        slapTime           , // dial
+        slapMix            , // dial
+        slapSpread         , // dial
+        delayLeft          , // dial
+        delayRight         , // dial
+        delayTone          , // dial
+        delayMix           , // dial
+        delayParallel      , // dial
+        delayCross         , // dial
         cabinet            , // drop
         quality             // drop
     };
@@ -58,6 +67,15 @@ float compressorRelease{100.0f};
 float compressorMakeup{0.0f};
 float chorusSpeed{5.0f};
 float chorusDepth{0.0f};
+float slapTime{0.0f};
+float slapMix{0.0f};
+float slapSpread{10.0f};
+float delayLeft{320.0f};
+float delayRight{480.0f};
+float delayTone{6.0f};
+float delayMix{0.0f};
+float delayParallel{3.0f};
+float delayCross{0.0f};
 size_t cabinet{0};
 size_t quality{2};
 
@@ -84,6 +102,15 @@ size_t quality{2};
 "compressorMakeup",
 "chorusSpeed",
 "chorusDepth",
+"slapTime",
+"slapMix",
+"slapSpread",
+"delayLeft",
+"delayRight",
+"delayTone",
+"delayMix",
+"delayParallel",
+"delayCross",
 "cabinet",
 "quality"
     });
@@ -125,6 +152,15 @@ size_t quality{2};
         else if constexpr (ParamId == Id::compressorMakeup) return compressorMakeup;
         else if constexpr (ParamId == Id::chorusSpeed) return chorusSpeed;
         else if constexpr (ParamId == Id::chorusDepth) return chorusDepth;
+        else if constexpr (ParamId == Id::slapTime) return slapTime;
+        else if constexpr (ParamId == Id::slapMix) return slapMix;
+        else if constexpr (ParamId == Id::slapSpread) return slapSpread;
+        else if constexpr (ParamId == Id::delayLeft) return delayLeft;
+        else if constexpr (ParamId == Id::delayRight) return delayRight;
+        else if constexpr (ParamId == Id::delayTone) return delayTone;
+        else if constexpr (ParamId == Id::delayMix) return delayMix;
+        else if constexpr (ParamId == Id::delayParallel) return delayParallel;
+        else if constexpr (ParamId == Id::delayCross) return delayCross;
         else if constexpr (ParamId == Id::cabinet) return cabinet;
         else if constexpr (ParamId == Id::quality) return quality;
 
@@ -180,6 +216,24 @@ break;
  case Id::chorusSpeed: if (!isEqual(get<Id::chorusSpeed>(), value)) {get<Id::chorusSpeed>() = value;m_modified = true;}
 break;
  case Id::chorusDepth: if (!isEqual(get<Id::chorusDepth>(), value)) {get<Id::chorusDepth>() = value;m_modified = true;}
+break;
+ case Id::slapTime: if (!isEqual(get<Id::slapTime>(), value)) {get<Id::slapTime>() = value;m_modified = true;}
+break;
+ case Id::slapMix: if (!isEqual(get<Id::slapMix>(), value)) {get<Id::slapMix>() = value;m_modified = true;}
+break;
+ case Id::slapSpread: if (!isEqual(get<Id::slapSpread>(), value)) {get<Id::slapSpread>() = value;m_modified = true;}
+break;
+ case Id::delayLeft: if (!isEqual(get<Id::delayLeft>(), value)) {get<Id::delayLeft>() = value;m_modified = true;}
+break;
+ case Id::delayRight: if (!isEqual(get<Id::delayRight>(), value)) {get<Id::delayRight>() = value;m_modified = true;}
+break;
+ case Id::delayTone: if (!isEqual(get<Id::delayTone>(), value)) {get<Id::delayTone>() = value;m_modified = true;}
+break;
+ case Id::delayMix: if (!isEqual(get<Id::delayMix>(), value)) {get<Id::delayMix>() = value;m_modified = true;}
+break;
+ case Id::delayParallel: if (!isEqual(get<Id::delayParallel>(), value)) {get<Id::delayParallel>() = value;m_modified = true;}
+break;
+ case Id::delayCross: if (!isEqual(get<Id::delayCross>(), value)) {get<Id::delayCross>() = value;m_modified = true;}
 break;
  case Id::cabinet: if (!isEqual(get<Id::cabinet>(), value)) {get<Id::cabinet>() = static_cast<size_t>(value) ;m_modified = true;}
 break;
@@ -246,6 +300,15 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
         compressorMakeup   , // dial
         chorusSpeed        , // dial
         chorusDepth        , // dial
+        slapTime           , // dial
+        slapMix            , // dial
+        slapSpread         , // dial
+        delayLeft          , // dial
+        delayRight         , // dial
+        delayTone          , // dial
+        delayMix           , // dial
+        delayParallel      , // dial
+        delayCross         , // dial
         cabinet            , // drop
         quality             // drop
 )

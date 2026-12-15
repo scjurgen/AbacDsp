@@ -101,6 +101,42 @@ class StubImpl final : public EffectBase
     {
         m_chorusDepth = value;
     }
+    void setSlapTime(const float value)
+    {
+        m_slapTime = value;
+    }
+    void setSlapMix(const float value)
+    {
+        m_slapMix = value;
+    }
+    void setSlapSpread(const float value)
+    {
+        m_slapSpread = value;
+    }
+    void setDelayLeft(const float value)
+    {
+        m_delayLeft = value;
+    }
+    void setDelayRight(const float value)
+    {
+        m_delayRight = value;
+    }
+    void setDelayTone(const float value)
+    {
+        m_delayTone = value;
+    }
+    void setDelayMix(const float value)
+    {
+        m_delayMix = value;
+    }
+    void setDelayParallel(const float value)
+    {
+        m_delayParallel = value;
+    }
+    void setDelayCross(const float value)
+    {
+        m_delayCross = value;
+    }
     void setCabinet(const size_t value)
     {
         m_cabinet = value;
@@ -141,6 +177,15 @@ class StubImpl final : public EffectBase
     float m_compressorMakeup{};
     float m_chorusSpeed{};
     float m_chorusDepth{};
+    float m_slapTime{};
+    float m_slapMix{};
+    float m_slapSpread{};
+    float m_delayLeft{};
+    float m_delayRight{};
+    float m_delayTone{};
+    float m_delayMix{};
+    float m_delayParallel{};
+    float m_delayCross{};
     size_t m_cabinet{};
     size_t m_quality{};
 };

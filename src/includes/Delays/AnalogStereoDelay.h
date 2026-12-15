@@ -15,9 +15,9 @@ namespace AbacDsp
 
 /**
  * @ingroup delays
- * @brief Stereo delay with an analog character: two lines, a tone filter and a saturation in the feedback loop,
- * and a feedback matrix with a parallel part (left to left, right to right) and a cross part (left to right, right to
- * left).
+ * @brief Stereo delay with an analog character: two lines with their own times, a tone filter and a saturation in
+ * the feedback loop, and a feedback matrix with a parallel part (left to left, right to right) and a cross part (left
+ * to right, right to left).
  *
  * Output is the dry signal plus the filtered echoes times the mix; mix 0 passes the input through unchanged. The matrix
  * is stabilised (SpectralRadiusStabiliser): feedback up to 100 % in both parts is allowed and then builds up slightly,
@@ -32,6 +32,8 @@ class AnalogStereoDelay
     static constexpr float kToneMinHz{1500.0f};
     static constexpr float kToneMaxHz{12000.0f};
     static constexpr float kSmoothingMs{20.0f};
+    /// The tone filter is retuned when the cutoff has moved by more than this.
+    static constexpr float kToneUpdateHz{0.01f};
     /// Keeps the decaying feedback out of the subnormal range.
     static constexpr float kAntiSubnormal{1e-18f};
 
@@ -45,20 +47,19 @@ class AnalogStereoDelay
             smoother->setSampleRate(sampleRate);
             smoother->setTimeMs(kSmoothingMs);
         }
-        setTimeMs(250.0f);
+        setTimesMs(250.0f, 250.0f);
         setTone(1.0f);
         setMix(0.0f);
         setFeedback(0.0f, 0.0f);
         reset();
     }
 
-    void setTimeMs(const float milliseconds) noexcept
+    void setTimesMs(const float leftMilliseconds, const float rightMilliseconds) noexcept
     {
-        const float samples = std::clamp(milliseconds, kMinTimeMs, kMaxTimeMs) * 0.001f * m_sampleRate;
-        for (auto& line : m_lines)
-        {
-            line.setDelaySamples(samples);
-        }
+        const auto toSamples = [this](const float milliseconds)
+        { return std::clamp(milliseconds, kMinTimeMs, kMaxTimeMs) * 0.001f * m_sampleRate; };
+        m_lines[0].setDelaySamples(toSamples(leftMilliseconds));
+        m_lines[1].setDelaySamples(toSamples(rightMilliseconds));
     }
 
     /// Tone 0 to 1: the loop's low-pass runs geometrically from kToneMinHz to kToneMaxHz.
@@ -106,7 +107,7 @@ class AnalogStereoDelay
         const float parallel = m_parallel.next();
         const float cross = m_cross.next();
         const float mix = m_mix.next();
-        if (toneHz != m_appliedToneHz)
+        if (std::abs(toneHz - m_appliedToneHz) > kToneUpdateHz)
         {
             applyTone(toneHz);
         }

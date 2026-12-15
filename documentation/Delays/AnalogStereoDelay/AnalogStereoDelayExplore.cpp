@@ -86,10 +86,11 @@ void writeStabiliser(std::ofstream& out)
     }
 }
 
-[[nodiscard]] AnalogStereoDelay makeDelay(const float timeMs, const float tone, const float parallel, const float cross)
+[[nodiscard]] AnalogStereoDelay makeDelay(const float leftMs, const float rightMs, const float tone,
+                                          const float parallel, const float cross)
 {
     AnalogStereoDelay delay{kSampleRate};
-    delay.setTimeMs(timeMs);
+    delay.setTimesMs(leftMs, rightMs);
     delay.setTone(tone);
     delay.setMix(1.0f);
     delay.setFeedback(parallel, cross);
@@ -99,15 +100,23 @@ void writeStabiliser(std::ofstream& out)
 
 void writeFeedbackPaths(std::ofstream& out)
 {
-    const std::array<std::array<float, 2>, 3> cases{{{0.6f, 0.0f}, {0.0f, 0.6f}, {0.5f, 0.3f}}};
-    for (const auto& [parallel, cross] : cases)
+    struct Case
     {
-        auto delay = makeDelay(300.0f, 1.0f, parallel, cross);
+        float parallel;
+        float cross;
+        bool bothInputs;
+    };
+    const std::array<Case, 3> cases{{{0.6f, 0.0f, true}, {0.0f, 0.6f, false}, {0.5f, 0.3f, false}}};
+    for (const auto& [parallel, cross, bothInputs] : cases)
+    {
+        auto delay = makeDelay(300.0f, 450.0f, 1.0f, parallel, cross);
         const size_t length = 3 * static_cast<size_t>(kSampleRate);
-        const auto echoes = render(delay, impulse(length, 0.5f), std::vector<float>(length, 0.0f));
+        const auto echoes =
+            render(delay, impulse(length, 0.5f), bothInputs ? impulse(length, 0.5f) : std::vector<float>(length, 0.0f));
         writePlotHeader(out,
-                        "Echoes of a left impulse, parallel " + std::to_string(parallel).substr(0, 3) + ", cross " +
-                            std::to_string(cross).substr(0, 3),
+                        std::string{"Echoes of a "} + (bothInputs ? "mono" : "left") +
+                            " impulse, left 300 ms, right 450 ms, parallel " + std::to_string(parallel).substr(0, 3) +
+                            ", cross " + std::to_string(cross).substr(0, 3),
                         "time (ms)", "peak level");
         writeEnvelope(out, "left", echoes.left, kMsSamples);
         writeEnvelope(out, "right", echoes.right, kMsSamples);
@@ -137,7 +146,7 @@ void writeToneSpectra(std::ofstream& out)
                         "dB re the input", "logx=true hzticks=true miny=-60 maxy=6");
         for (const float tone : {0.0f, 0.5f, 1.0f})
         {
-            auto delay = makeDelay(100.0f, tone, 0.9f, 0.0f);
+            auto delay = makeDelay(100.0f, 100.0f, tone, 0.9f, 0.0f);
             const auto echoes = render(delay, impulse(6 * kRepeat, kHeight), std::vector<float>(6 * kRepeat, 0.0f));
             out << "#tone " << tone << "\n";
             for (int k = 0; k <= 120; ++k)
@@ -165,7 +174,7 @@ void writeBounded(std::ofstream& out)
     const std::array<std::array<float, 2>, 4> cases{{{0.5f, 0.3f}, {1.0f, 0.0f}, {0.9f, 0.9f}, {1.0f, 1.0f}}};
     for (const auto& [parallel, cross] : cases)
     {
-        auto delay = makeDelay(100.0f, 0.7f, parallel, cross);
+        auto delay = makeDelay(100.0f, 100.0f, 0.7f, parallel, cross);
         const auto result = render(delay, burst, burst);
         out << "#parallel " << parallel << " cross " << cross << "\n";
         constexpr size_t kBlock{12000};
@@ -250,13 +259,13 @@ void writeSlapPower(std::ofstream& out)
 void writeSweep(const std::string& outDir, const std::string& name, const float fromMs, const float toMs)
 {
     const auto input = makeSweep(50.0f, 12000.0f, static_cast<size_t>(4.0f * kSampleRate));
-    auto delay = makeDelay(fromMs, 1.0f, 0.0f, 0.0f);
+    auto delay = makeDelay(fromMs, fromMs, 1.0f, 0.0f, 0.0f);
     std::vector<float> echo(input.size());
     for (size_t i = 0; i < input.size(); ++i)
     {
         if (i == static_cast<size_t>(1.0f * kSampleRate))
         {
-            delay.setTimeMs(toMs);
+            delay.setTimesMs(toMs, toMs);
         }
         echo[i] = delay.step(input[i], 0.0f).first - input[i];
     }

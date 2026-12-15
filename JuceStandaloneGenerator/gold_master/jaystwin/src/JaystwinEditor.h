@@ -79,12 +79,13 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             // auto generated
             // const juce::FlexItem::Margin knobMargin = juce::FlexItem::Margin(Constants::Margins::small);
             const juce::FlexItem::Margin knobMarginSmall = juce::FlexItem::Margin(Constants::Margins::medium);
-            std::vector<juce::Rectangle<int>> areas(4);
-            const auto rowHeight = area.getHeight() / 9;
+            std::vector<juce::Rectangle<int>> areas(5);
+            const auto rowHeight = area.getHeight() / 11;
             areas[0] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
             areas[1] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
             areas[2] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
-            areas[3] = area.reduced(Constants::Margins::small);
+            areas[3] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
+            areas[4] = area.reduced(Constants::Margins::small);
 
             {
                 juce::FlexBox box;
@@ -170,10 +171,31 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                 box.flexWrap = juce::FlexBox::Wrap::noWrap;
                 box.flexDirection = juce::FlexBox::Direction::row;
                 box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(slapTimeDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(slapMixDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(slapSpreadDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(divider4Divider)
+                                  .withFlex(0)
+                                  .withWidth(3.0f)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayLeftDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayRightDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayToneDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayMixDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayParallelDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(delayCrossDial).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[3].toFloat());
+            }
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::row;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
                 box.items.add(juce::FlexItem(levelMeterGauge).withWidth(400).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(cpuGauge).withWidth(150).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(spectrogramGauge).withFlex(1).withMargin(knobMarginSmall));
-                box.performLayout(areas[3].toFloat());
+                box.performLayout(areas[4].toFloat());
             }
         }
     }
@@ -279,9 +301,46 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         chorusDepthDial.reset(valueTreeState, "chorusDepth");
         chorusDepthDial.setLabelText(juce::String::fromUTF8("Chorus Depth"));
         chorusDepthDial.setTooltip(juce::String::fromUTF8("Chorus Depth (0 to 10)"));
+        addAndMakeVisible(slapTimeDial);
+        slapTimeDial.reset(valueTreeState, "slapTime");
+        slapTimeDial.setLabelText(juce::String::fromUTF8("Slap Time"));
+        slapTimeDial.setTooltip(juce::String::fromUTF8("Slap Time (-250 to 250 ms)"));
+        addAndMakeVisible(slapMixDial);
+        slapMixDial.reset(valueTreeState, "slapMix");
+        slapMixDial.setLabelText(juce::String::fromUTF8("Slap Mix"));
+        slapMixDial.setTooltip(juce::String::fromUTF8("Slap Mix (0 to 10)"));
+        addAndMakeVisible(slapSpreadDial);
+        slapSpreadDial.reset(valueTreeState, "slapSpread");
+        slapSpreadDial.setLabelText(juce::String::fromUTF8("Slap Spread"));
+        slapSpreadDial.setTooltip(juce::String::fromUTF8("Slap Spread (0 to 10)"));
+        addAndMakeVisible(delayLeftDial);
+        delayLeftDial.reset(valueTreeState, "delayLeft");
+        delayLeftDial.setLabelText(juce::String::fromUTF8("Delay Left"));
+        delayLeftDial.setTooltip(juce::String::fromUTF8("Delay Left (10 to 10000 ms)"));
+        addAndMakeVisible(delayRightDial);
+        delayRightDial.reset(valueTreeState, "delayRight");
+        delayRightDial.setLabelText(juce::String::fromUTF8("Delay Right"));
+        delayRightDial.setTooltip(juce::String::fromUTF8("Delay Right (10 to 10000 ms)"));
+        addAndMakeVisible(delayToneDial);
+        delayToneDial.reset(valueTreeState, "delayTone");
+        delayToneDial.setLabelText(juce::String::fromUTF8("Delay Tone"));
+        delayToneDial.setTooltip(juce::String::fromUTF8("Delay Tone (0 to 10)"));
+        addAndMakeVisible(delayMixDial);
+        delayMixDial.reset(valueTreeState, "delayMix");
+        delayMixDial.setLabelText(juce::String::fromUTF8("Delay Mix"));
+        delayMixDial.setTooltip(juce::String::fromUTF8("Delay Mix (0 to 10)"));
+        addAndMakeVisible(delayParallelDial);
+        delayParallelDial.reset(valueTreeState, "delayParallel");
+        delayParallelDial.setLabelText(juce::String::fromUTF8("Delay Parallel"));
+        delayParallelDial.setTooltip(juce::String::fromUTF8("Delay Parallel (0 to 10)"));
+        addAndMakeVisible(delayCrossDial);
+        delayCrossDial.reset(valueTreeState, "delayCross");
+        delayCrossDial.setLabelText(juce::String::fromUTF8("Delay Cross"));
+        delayCrossDial.setTooltip(juce::String::fromUTF8("Delay Cross (0 to 10)"));
         addAndMakeVisible(divider1Divider);
         addAndMakeVisible(divider2Divider);
         addAndMakeVisible(divider3Divider);
+        addAndMakeVisible(divider4Divider);
         addAndMakeVisible(cabinetDrop);
         cabinetDrop.addItemList(valueTreeState.getParameter("cabinet")->getAllValueStrings(), 1);
         cabinetDropAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
@@ -414,9 +473,15 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             "Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 "
             "Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle. A compressor sits in front "
             "of the amp, as a guitarist puts a compressor pedal: Threshold, Ratio, Attack and Release, and Makeup, a "
-            "gain after it; Ratio 1 with Makeup 0 leaves the signal untouched. A Dimension-style chorus ends the chain "
-            "and makes the output stereo: Speed and Depth, Depth 0 is off.\n\nPart of the AbacDsp project - core DSP "
-            "library is MIT licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE "
+            "gain after it; Ratio 1 with Makeup 0 leaves the signal untouched. A Dimension-style chorus makes the "
+            "signal stereo before the output stage, and each speaker has its own power stage, cabinet variant and "
+            "spring tank: Speed and Depth, Depth 0 is off. Two delays follow the speakers. Slap is one short echo of "
+            "up to 250 ms: Time is signed, positive puts it on the right speaker and negative on the left, Spread lets "
+            "the other speaker have a share (0 is a mono slap), Mix crossfades with equal power. Delay is a stereo "
+            "echo with a time per side, each from 10 ms to 10 s, a tone filter and a saturation in the loop: Parallel "
+            "feeds each side back to itself, Cross feeds it to the other side, and with both at the top the echoes "
+            "build up until the saturation holds them. Mix 0 switches either delay off.\n\nPart of the AbacDsp project "
+            "- core DSP library is MIT licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE "
             "licence).\n\nFull third-party license details: THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
 
         auto* aboutComponent = new AboutWindow();
@@ -804,9 +869,19 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     CustomRotaryDial compressorMakeupDial{this};
     CustomRotaryDial chorusSpeedDial{this};
     CustomRotaryDial chorusDepthDial{this};
+    CustomRotaryDial slapTimeDial{this};
+    CustomRotaryDial slapMixDial{this};
+    CustomRotaryDial slapSpreadDial{this};
+    CustomRotaryDial delayLeftDial{this};
+    CustomRotaryDial delayRightDial{this};
+    CustomRotaryDial delayToneDial{this};
+    CustomRotaryDial delayMixDial{this};
+    CustomRotaryDial delayParallelDial{this};
+    CustomRotaryDial delayCrossDial{this};
     SectionDivider divider1Divider{};
     SectionDivider divider2Divider{};
     SectionDivider divider3Divider{};
+    SectionDivider divider4Divider{};
     juce::ComboBox cabinetDrop{};
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cabinetDropAttachment;
     juce::ComboBox qualityDrop{};

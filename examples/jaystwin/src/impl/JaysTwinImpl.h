@@ -3,6 +3,8 @@
 #include <cstddef>
 
 #include "Audio/AudioBuffer.h"
+#include "Delays/AnalogStereoDelay.h"
+#include "Delays/SlapDelay.h"
 #include "EffectBase.h"
 #include "TwinAmp.h"
 
@@ -12,10 +14,14 @@ class JaysTwinImpl final : public EffectBase
   public:
     /// The tone knobs are bipolar (-5 to +5); the amp's pots run 0 to 10.
     static constexpr float kToneCentre{5.0f};
+    /// The delay knobs for mix, tone, spread and feedback run 0 to 10; the delays take 0 to 1.
+    static constexpr float kKnobMax{10.0f};
 
     explicit JaysTwinImpl(const float sampleRate)
         : EffectBase(sampleRate)
         , m_amp(sampleRate)
+        , m_delay(sampleRate)
+        , m_slap(sampleRate)
     {
     }
 
@@ -119,6 +125,55 @@ class JaysTwinImpl final : public EffectBase
         m_amp.setChorusDepth(value);
     }
 
+    void setSlapTime(const float milliseconds)
+    {
+        m_slap.setTimeMs(milliseconds);
+    }
+
+    void setSlapMix(const float value)
+    {
+        m_slap.setMix(value / kKnobMax);
+    }
+
+    void setSlapSpread(const float value)
+    {
+        m_slap.setSpread(value / kKnobMax);
+    }
+
+    void setDelayLeft(const float milliseconds)
+    {
+        m_delayLeftMs = milliseconds;
+        m_delay.setTimesMs(m_delayLeftMs, m_delayRightMs);
+    }
+
+    void setDelayRight(const float milliseconds)
+    {
+        m_delayRightMs = milliseconds;
+        m_delay.setTimesMs(m_delayLeftMs, m_delayRightMs);
+    }
+
+    void setDelayTone(const float value)
+    {
+        m_delay.setTone(value / kKnobMax);
+    }
+
+    void setDelayMix(const float value)
+    {
+        m_delay.setMix(value / kKnobMax);
+    }
+
+    void setDelayParallel(const float value)
+    {
+        m_parallel = value / kKnobMax;
+        m_delay.setFeedback(m_parallel, m_cross);
+    }
+
+    void setDelayCross(const float value)
+    {
+        m_cross = value / kKnobMax;
+        m_delay.setFeedback(m_parallel, m_cross);
+    }
+
     void setKick(const bool pressed)
     {
         m_amp.setKick(pressed);
@@ -138,7 +193,9 @@ class JaysTwinImpl final : public EffectBase
     {
         for (size_t i = 0; i < BlockSize; ++i)
         {
-            const auto [left, right] = m_amp.stepStereo(0.5f * (in(i, 0) + in(i, 1)));
+            const auto [ampLeft, ampRight] = m_amp.stepStereo(0.5f * (in(i, 0) + in(i, 1)));
+            const auto [delayLeft, delayRight] = m_delay.step(ampLeft, ampRight);
+            const auto [left, right] = m_slap.step(delayLeft, delayRight);
             out(i, 0) = left;
             out(i, 1) = right;
         }
@@ -146,4 +203,10 @@ class JaysTwinImpl final : public EffectBase
 
   private:
     TwinAmp m_amp;
+    AbacDsp::AnalogStereoDelay m_delay;
+    AbacDsp::SlapDelay m_slap;
+    float m_delayLeftMs{AbacDsp::AnalogStereoDelay::kMinTimeMs};
+    float m_delayRightMs{AbacDsp::AnalogStereoDelay::kMinTimeMs};
+    float m_parallel{0.0f};
+    float m_cross{0.0f};
 };
