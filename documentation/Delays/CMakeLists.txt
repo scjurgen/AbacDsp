@@ -19,6 +19,7 @@ add_executable(
 )
 add_executable(WobbleDelayExplore WobbleDelay/WobbleDelayExplore.cpp)
 add_executable(MultiTapDelayExplore MultiTapDelay/MultiTapDelayExplore.cpp)
+add_executable(AnalogStereoDelayExplore AnalogStereoDelay/AnalogStereoDelayExplore.cpp)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)

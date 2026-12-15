@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds VariSpeedTapeDelayExplore/WobbleDelayExplore/MultiTapDelayExplore, runs each, and
+# Builds the four explore programs (VariSpeedTapeDelay, WobbleDelay, MultiTapDelay, AnalogStereoDelay), runs each, and
 # renders every plot into its class's own subfolder via PyConPlot.py/spectrogram_plot.py.
 # Self-contained: sets up its own build dir and Python venv, both gitignored. Run from
 # anywhere; every path below is resolved relative to this script's own location.
@@ -10,7 +10,8 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
 
 cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -DEXPLORE_STUFF=ON -DCMAKE_BUILD_TYPE=Release -DPACKAGE_TESTS=OFF
-cmake --build "$BUILD_DIR" --target VariSpeedTapeDelayExplore WobbleDelayExplore MultiTapDelayExplore
+cmake --build "$BUILD_DIR" --target VariSpeedTapeDelayExplore WobbleDelayExplore MultiTapDelayExplore \
+    AnalogStereoDelayExplore
 
 DATA_DIR="$SCRIPT_DIR/generated"
 mkdir -p "$DATA_DIR"
@@ -18,6 +19,7 @@ mkdir -p "$DATA_DIR"
 "$BUILD_DIR/documentation/Delays/VariSpeedTapeDelayExplore" "$DATA_DIR"
 "$BUILD_DIR/documentation/Delays/WobbleDelayExplore" "$DATA_DIR"
 "$BUILD_DIR/documentation/Delays/MultiTapDelayExplore" "$DATA_DIR"
+"$BUILD_DIR/documentation/Delays/AnalogStereoDelayExplore" "$DATA_DIR"
 
 if [ ! -d "$SCRIPT_DIR/.venv" ]; then
     python3 -m venv "$SCRIPT_DIR/.venv"
@@ -32,6 +34,7 @@ SPEC="$SCRIPT_DIR/spectrogram_plot.py"
 VARI="$SCRIPT_DIR/VariSpeedTapeDelay"
 WOBBLE="$SCRIPT_DIR/WobbleDelay"
 MULTI="$SCRIPT_DIR/MultiTapDelay"
+STEREO="$SCRIPT_DIR/AnalogStereoDelay"
 
 python3 "$PLOT" -f "$DATA_DIR/td_pitchwobble.txt" -o "$VARI/td_pitchwobble.png" \
     --labelx "time (s)" --labely "tracked pitch (Hz)" --width 1200 --height 400 --cols 1
@@ -77,4 +80,23 @@ python3 "$SPEC" \
 python3 "$PLOT" -f "$DATA_DIR/td_multitap.txt" -o "$MULTI/td_multitap.png" \
     --labelx "sample index" --labely "amplitude" --width 1200 --height 400 --cols 1
 
-echo "Done: PNGs in $VARI, $WOBBLE and $MULTI; WAVs (for listening) and .txt data in $DATA_DIR"
+python3 "$PLOT" -f "$DATA_DIR/asd_stabiliser.txt" -o "$STEREO/asd_stabiliser.png" \
+    --width 1200 --height 450 --cols 1 --grid
+python3 "$PLOT" -f "$DATA_DIR/asd_paths.txt" -o "$STEREO/asd_paths.png" \
+    --width 1400 --height 380 --cols 1 --grid
+python3 "$PLOT" -f "$DATA_DIR/asd_tone.txt" -o "$STEREO/asd_tone.png" \
+    --width 1400 --height 420 --cols 2 --grid
+python3 "$PLOT" -f "$DATA_DIR/asd_bounded.txt" -o "$STEREO/asd_bounded.png" \
+    --width 1200 --height 450 --cols 1 --grid
+python3 "$PLOT" -f "$DATA_DIR/asd_slap.txt" -o "$STEREO/asd_slap.png" \
+    --width 1400 --height 360 --cols 2 --grid
+python3 "$PLOT" -f "$DATA_DIR/asd_slap_power.txt" -o "$STEREO/asd_slap_power.png" \
+    --width 900 --height 400 --cols 1 --grid
+
+python3 "$SPEC" \
+    --panel "$DATA_DIR/asd_sweep_fixed.txt" "echo, 100 ms" \
+    --panel "$DATA_DIR/asd_sweep_longer.txt" "echo, 100 -> 400 ms at 1 s" \
+    --panel "$DATA_DIR/asd_sweep_shorter.txt" "echo, 400 -> 100 ms at 1 s" \
+    -o "$STEREO/asd_sweep.png" --maxfreq 24000 --height 2.0
+
+echo "Done: PNGs in $VARI, $WOBBLE, $MULTI and $STEREO; WAVs (for listening) and .txt data in $DATA_DIR"
