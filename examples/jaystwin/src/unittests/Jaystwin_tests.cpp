@@ -1,0 +1,457 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <gtest/gtest.h>
+#include <numbers>
+#include <utility>
+#include <vector>
+
+#include "impl/JaysTwinImpl.h"
+#include "impl/TwinAmp.h"
+
+namespace
+{
+constexpr float kFs{48000.0f};
+constexpr size_t kSecond{48000};
+
+struct Knobs
+{
+    float gain{3.0f};
+    float reverb{0.0f};
+    size_t quality{2};
+};
+
+[[nodiscard]] double toDb(const double gain)
+{
+    return 20.0 * std::log10(std::max(std::abs(gain), 1e-12));
+}
+
+/// The test chord (six open strings, eight harmonics each) at this peak.
+[[nodiscard]] std::vector<float> chord(const size_t length, const double peak)
+{
+    const std::array<double, 6> notes{82.41, 110.0, 146.83, 196.0, 246.94, 329.63};
+    std::vector<double> s(length);
+    double top = 0.0;
+    for (size_t i = 0; i < length; ++i)
+    {
+        for (const double f : notes)
+        {
+            for (int k = 1; k <= 8; ++k)
+            {
+                const double phase = 2.0 * std::numbers::pi * f * k * static_cast<double>(i) / kFs + k;
+                s[i] += std::sin(phase) / (0.5 * k * k + 0.5);
+            }
+        }
+        top = std::max(top, std::abs(s[i]));
+    }
+    std::vector<float> out(length);
+    std::ranges::transform(s, out.begin(), [&](const double v) { return static_cast<float>(v * peak / top); });
+    return out;
+}
+
+void apply(TwinAmp& amp, const Knobs& k)
+{
+    amp.setGain(k.gain);
+    amp.setReverb(k.reverb);
+    amp.setQuality(k.quality);
+    amp.reset();
+}
+
+[[nodiscard]] std::vector<float> run(const std::vector<float>& in, const Knobs& k, const float dwell = 0.0f)
+{
+    TwinAmp amp{kFs};
+    apply(amp, k);
+    amp.setDwell(dwell);
+    amp.reset();
+    std::vector<float> out(in.size());
+    amp.processBlock(in, out);
+    return out;
+}
+
+/// Level of the wet path in dB against the dry amp, from sample `from` on.
+[[nodiscard]] double wetDb(const std::vector<float>& in, Knobs k, const size_t from)
+{
+    const float reverb = k.reverb;
+    k.reverb = 0.0f;
+    const auto dry = run(in, k);
+    k.reverb = reverb;
+    const auto wet = run(in, k);
+    double d = 0.0;
+    double w = 0.0;
+    for (size_t i = from; i < in.size(); ++i)
+    {
+        d += static_cast<double>(dry[i]) * dry[i];
+        w += static_cast<double>(wet[i] - dry[i]) * (wet[i] - dry[i]);
+    }
+    return 10.0 * std::log10(w / d);
+}
+
+/// The amp on silence at this reverb, the kick switch set to each value at its sample.
+[[nodiscard]] std::vector<float> kicked(const size_t length, const std::vector<std::pair<size_t, bool>>& presses,
+                                        const float reverb, const size_t quality = 2)
+{
+    TwinAmp amp{kFs};
+    amp.setReverb(reverb);
+    amp.setQuality(quality);
+    amp.reset();
+    std::vector<float> out(length);
+    for (size_t i = 0; i < length; ++i)
+    {
+        for (const auto& [at, value] : presses)
+        {
+            if (at == i)
+            {
+                amp.setKick(value);
+            }
+        }
+        out[i] = amp.step(0.0f);
+    }
+    return out;
+}
+
+[[nodiscard]] float peakBetween(const std::vector<float>& x, const size_t from, const size_t to)
+{
+    float peak = 0.0f;
+    for (size_t i = from; i < to; ++i)
+    {
+        peak = std::max(peak, std::abs(x[i]));
+    }
+    return peak;
+}
+
+struct Tremolo
+{
+    float speed{5.0f};
+    float intensity{0.0f};
+    float organic{0.0f};
+};
+
+void setTremolo(TwinAmp& amp, const Tremolo& t)
+{
+    amp.setTremoloSpeed(t.speed);
+    amp.setTremoloIntensity(t.intensity);
+    amp.setTremoloOrganic(t.organic);
+    amp.reset();
+}
+
+[[nodiscard]] std::vector<float> runTremolo(const std::vector<float>& in, const Tremolo& t)
+{
+    TwinAmp amp{kFs};
+    amp.setGain(7.0f);
+    setTremolo(amp, t);
+    std::vector<float> out(in.size());
+    amp.processBlock(in, out);
+    return out;
+}
+
+/// RMS of each 10 ms block in dB, from sample `from` on.
+[[nodiscard]] std::vector<double> blockRmsDb(const std::vector<float>& x, const size_t from)
+{
+    constexpr size_t kBlock{480};
+    std::vector<double> levels;
+    for (size_t start = from; start + kBlock <= x.size(); start += kBlock)
+    {
+        double sum = 0.0;
+        for (size_t i = start; i < start + kBlock; ++i)
+        {
+            sum += static_cast<double>(x[i]) * x[i];
+        }
+        levels.push_back(10.0 * std::log10(std::max(sum / kBlock, 1e-20)));
+    }
+    return levels;
+}
+
+/// Falling crossings of the level halfway between the loudest and the quietest block.
+[[nodiscard]] size_t dipCount(const std::vector<double>& levels)
+{
+    const auto [low, high] = std::ranges::minmax(levels);
+    const double middle = 0.5 * (low + high);
+    size_t count = 0;
+    for (size_t i = 1; i < levels.size(); ++i)
+    {
+        count += (levels[i - 1] >= middle && levels[i] < middle) ? 1 : 0;
+    }
+    return count;
+}
+} // namespace
+
+TEST(TwinAmpTest, TremoloKnobRunsGeometricallyBetweenTheMeasuredSpeeds)
+{
+    EXPECT_NEAR(TwinAmp::tremoloRateForKnob(0.0f), 3.748f, 1e-3f);
+    EXPECT_NEAR(TwinAmp::tremoloRateForKnob(10.0f), 11.68f, 1e-3f);
+    EXPECT_NEAR(TwinAmp::tremoloRateForKnob(5.0f), std::sqrt(3.748f * 11.68f), 1e-3f);
+    EXPECT_LT(TwinAmp::tremoloRateForKnob(4.0f), TwinAmp::tremoloRateForKnob(6.0f));
+}
+
+TEST(TwinAmpTest, TremoloIntensityZeroLeavesTheAmpUntouched)
+{
+    const auto in = chord(2 * kSecond, 0.25);
+    const auto plain = runTremolo(in, Tremolo{});
+    EXPECT_EQ(runTremolo(in, Tremolo{9.0f, 0.0f, 10.0f}), plain);
+    EXPECT_EQ(runTremolo(in, Tremolo{0.0f, 0.0f, 0.0f}), plain);
+}
+
+TEST(TwinAmpTest, TremoloDipsTheLevelAtTheSpeedRate)
+{
+    const auto in = chord(4 * kSecond, 0.25);
+    for (const float speed : {0.0f, 10.0f})
+    {
+        const auto levels = blockRmsDb(runTremolo(in, Tremolo{speed, 10.0f, 0.0f}), kSecond);
+        const auto [low, high] = std::ranges::minmax(levels);
+        EXPECT_GT(high - low, 15.0) << speed;
+        const double seconds = static_cast<double>(levels.size()) * 0.01;
+        EXPECT_NEAR(static_cast<double>(dipCount(levels)) / seconds, TwinAmp::tremoloRateForKnob(speed), 0.5) << speed;
+    }
+    std::vector<float> tone(4 * kSecond);
+    for (size_t i = 0; i < tone.size(); ++i)
+    {
+        tone[i] = 0.25f * std::sin(2.0f * std::numbers::pi_v<float> * 1000.0f * static_cast<float>(i) / kFs);
+    }
+    const auto plain = blockRmsDb(runTremolo(tone, Tremolo{0.0f, 0.0f, 0.0f}), kSecond);
+    const auto [low, high] = std::ranges::minmax(plain);
+    EXPECT_LT(high - low, 1.0);
+}
+
+TEST(TwinAmpTest, TremoloChopsTheReverbTail)
+{
+    auto in = chord(kSecond / 5, 0.25);
+    in.resize(4 * kSecond, 0.0f);
+    const auto tail = [&in](const float intensity)
+    {
+        TwinAmp amp{kFs};
+        amp.setGain(7.0f);
+        amp.setReverb(6.0f);
+        setTremolo(amp, Tremolo{0.0f, intensity, 0.0f});
+        std::vector<float> out(in.size());
+        amp.processBlock(in, out);
+        return blockRmsDb(out, kSecond * 3 / 5);
+    };
+
+    const auto off = tail(0.0f);
+    const auto on = tail(10.0f);
+    std::vector<double> gainDb(off.size());
+    std::ranges::transform(on, off, gainDb.begin(), std::minus<double>{});
+    const auto [low, high] = std::ranges::minmax(gainDb);
+    EXPECT_GT(high - low, 15.0);
+    const double seconds = static_cast<double>(gainDb.size()) * 0.01;
+    EXPECT_NEAR(static_cast<double>(dipCount(gainDb)) / seconds, TwinAmp::tremoloRateForKnob(0.0f), 0.5);
+}
+
+TEST(TwinAmpTest, ResetRestartsTheTremolo)
+{
+    const auto in = chord(kSecond, 0.25);
+    const Tremolo tremolo{6.0f, 10.0f, 10.0f};
+    TwinAmp used{kFs};
+    used.setGain(7.0f);
+    setTremolo(used, tremolo);
+    std::vector<float> scratch(in.size());
+    used.processBlock(in, scratch);
+    used.reset();
+    std::vector<float> again(in.size());
+    used.processBlock(in, again);
+
+    EXPECT_EQ(again, runTremolo(in, tremolo));
+}
+
+TEST(TwinAmpTest, ResetGivesTheRestState)
+{
+    TwinAmp amp{kFs};
+    amp.setGain(11.0f);
+    for (size_t i = 0; i < 4800; ++i)
+    {
+        static_cast<void>(amp.step(i % 3 == 0 ? 0.9f : -0.4f));
+    }
+    amp.reset();
+    EXPECT_EQ(amp.getStages().power.capacitorVoltageA(), 0.0);
+    EXPECT_EQ(amp.getStages().v4b.capacitorVoltage(), 0.0);
+    for (size_t i = 0; i < 4800; ++i)
+    {
+        EXPECT_EQ(amp.step(0.0f), 0.0f);
+    }
+}
+
+TEST(TwinAmpTest, ReverbZeroIsExactlyTheDryAmp)
+{
+    const auto in = chord(24000, 0.25);
+    const Knobs dry{7.0f, 0.0f, 2};
+    TwinAmp other{kFs};
+    other.setSpring(1);
+    other.setDecay(4.0f);
+    apply(other, dry);
+    other.setDwell(12.0f);
+    other.reset();
+    std::vector<float> otherOut(in.size());
+    other.processBlock(in, otherOut);
+    EXPECT_EQ(run(in, dry), otherOut);
+    EXPECT_NE(run(in, Knobs{7.0f, 2.0f, 2}), otherOut);
+}
+
+TEST(TwinAmpTest, WetAtReverbTenIsSixteenAndAHalfDbBelowTheDry)
+{
+    const double expected = 0.2 + 20.0 * std::log10(0.3 / 2.0);
+    EXPECT_NEAR(wetDb(chord(6 * kSecond, 0.25), Knobs{3.0f, 10.0f, 2}, 3 * kSecond), expected, 0.5);
+}
+
+TEST(TwinAmpTest, ReverbKnobIsTheLinearPot)
+{
+    const auto in = chord(2 * kSecond, 0.0025);
+    const double full = wetDb(in, Knobs{3.0f, 10.0f, 2}, kSecond);
+    EXPECT_NEAR(wetDb(in, Knobs{3.0f, 5.0f, 2}, kSecond) - full, 20.0 * std::log10(0.5), 0.05);
+    EXPECT_NEAR(wetDb(in, Knobs{3.0f, 1.0f, 2}, kSecond) - full, -20.0, 0.05);
+}
+
+TEST(TwinAmpTest, SettingsSetTheTank)
+{
+    TwinAmp amp{kFs};
+    EXPECT_EQ(amp.getSpring().tank().springCount, 2u);
+    amp.setSpring(1);
+    EXPECT_EQ(amp.getSpring().tank().springCount, 3u);
+    EXPECT_EQ(amp.getEconSpring().tank().springCount, 3u);
+    amp.setSpring(2);
+    EXPECT_EQ(amp.getSpring().tank().springCount, 1u);
+    amp.setSpring(7);
+    EXPECT_EQ(amp.getSpring().tank().springCount, 1u);
+    amp.setDecay(0.5f);
+    EXPECT_FLOAT_EQ(amp.getSpring().decay().seconds, TwinAmp::kMinDecay);
+    amp.setDecay(9.0f);
+    EXPECT_FLOAT_EQ(amp.getEconSpring().decay().seconds, TwinAmp::kMaxDecay);
+    const auto three = TwinAmp::springType(1, TwinAmp::kHighSections);
+    EXPECT_FLOAT_EQ(three.springs[1].roundTripSeconds, 0.056f * 1.07f);
+    EXPECT_FLOAT_EQ(three.springs[2].transitionHz, 4300.0f * 1.05f);
+    for (size_t i = 0; i < 3; ++i)
+    {
+        EXPECT_EQ(three.springs[i].highSections, 0u);
+    }
+}
+
+TEST(TwinAmpTest, EconRunsHalfTheSectionsPerSpring)
+{
+    TwinAmp amp{kFs};
+    EXPECT_EQ(amp.getQuality(), TwinAmp::ReverbQuality::High);
+    amp.setQuality(1);
+    EXPECT_EQ(amp.getQuality(), TwinAmp::ReverbQuality::Econ);
+    amp.setQuality(9);
+    EXPECT_EQ(amp.getQuality(), TwinAmp::ReverbQuality::High);
+    EXPECT_EQ(amp.getSpring().tank().springs[0].lowSections, TwinAmp::kHighSections);
+    EXPECT_EQ(amp.getEconSpring().tank().springs[0].lowSections, TwinAmp::kEconSections);
+}
+
+TEST(TwinAmpTest, EconWetLevelIsHighs)
+{
+    const auto in = chord(6 * kSecond, 0.25);
+    const double high = wetDb(in, Knobs{3.0f, 10.0f, 2}, 3 * kSecond);
+    EXPECT_NEAR(wetDb(in, Knobs{3.0f, 10.0f, 1}, 3 * kSecond), high, 0.2);
+}
+
+TEST(TwinAmpTest, QualityOffIsExactlyReverbZeroAndIgnoresTheKick)
+{
+    const auto in = chord(kSecond, 0.25);
+    EXPECT_EQ(run(in, Knobs{7.0f, 10.0f, 0}, 12.0f), run(in, Knobs{7.0f, 0.0f, 2}));
+    EXPECT_EQ(kicked(kSecond, {{0, true}, {100, false}}, 10.0f, 0), kicked(kSecond, {}, 0.0f));
+}
+
+TEST(TwinAmpTest, AKickCrashesThroughTheWetPath)
+{
+    const size_t length = 3 * kSecond;
+    const auto quiet = kicked(length, {}, 10.0f);
+    EXPECT_TRUE(std::ranges::all_of(quiet, [](const float x) { return x == 0.0f; }));
+    const auto crash = kicked(length, {{0, true}, {100, false}}, 10.0f);
+    const double first = toDb(static_cast<double>(peakBetween(crash, 0, kSecond)));
+    const double last = toDb(static_cast<double>(peakBetween(crash, 2 * kSecond, length)));
+    EXPECT_GT(first, -40.0);
+    EXPECT_LT(first, 6.0);
+    EXPECT_LT(last, first - 20.0);
+    EXPECT_EQ(kicked(length, {{0, true}, {100, false}}, 0.0f), kicked(length, {}, 0.0f));
+}
+
+TEST(TwinAmpTest, OnlyARisingEdgeKicks)
+{
+    const size_t length = 2 * kSecond;
+    const auto once = kicked(length, {{0, true}}, 10.0f);
+    EXPECT_EQ(kicked(length, {{0, true}, {kSecond, true}}, 10.0f), once);
+    EXPECT_NE(kicked(length, {{0, true}, {24000, false}, {kSecond, true}}, 10.0f), once);
+}
+
+TEST(TwinAmpTest, EconKickCrashes)
+{
+    const size_t length = 3 * kSecond;
+    const auto crash = kicked(length, {{0, true}, {100, false}}, 10.0f, 1);
+    const float early = peakBetween(crash, 0, kSecond);
+    EXPECT_GT(toDb(static_cast<double>(early)), -40.0);
+    EXPECT_LT(toDb(static_cast<double>(early)), 6.0);
+    EXPECT_LT(peakBetween(crash, 2 * kSecond, length), early);
+}
+
+TEST(TwinAmpTest, QualitySwitchStopsTheTailAndStaysFinite)
+{
+    for (const auto& [from, to] : {std::pair<size_t, size_t>{2, 1}, {1, 2}, {2, 0}, {0, 2}})
+    {
+        std::vector<float> in = chord(3 * kSecond, 0.25);
+        std::fill(in.begin() + kSecond, in.end(), 0.0f);
+        TwinAmp amp{kFs};
+        amp.setReverb(10.0f);
+        amp.setQuality(from);
+        amp.reset();
+        std::vector<float> out(in.size());
+        const size_t at = 72000;
+        amp.processBlock(std::span<const float>{in}.first(at), std::span<float>{out}.first(at));
+        amp.setQuality(to);
+        amp.processBlock(std::span<const float>{in}.subspan(at), std::span<float>{out}.subspan(at));
+        for (size_t i = at + 4800; i < out.size(); ++i)
+        {
+            ASSERT_TRUE(std::isfinite(out[i]));
+            EXPECT_LT(std::abs(out[i]), 1e-5f) << from << " " << to;
+        }
+    }
+}
+
+TEST(TwinAmpTest, CabinetSwitchStaysFiniteAndChangesTheSound)
+{
+    const auto in = chord(kSecond, 0.25);
+    TwinAmp jensen{kFs};
+    TwinAmp bludo{kFs};
+    bludo.setCabinet(1);
+    std::vector<float> a(in.size());
+    std::vector<float> b(in.size());
+    jensen.processBlock(in, a);
+    bludo.processBlock(in, b);
+    EXPECT_NE(a, b);
+    EXPECT_TRUE(std::ranges::all_of(b, [](const float x) { return std::isfinite(x); }));
+    EXPECT_EQ(bludo.getCabinetType(), AbacDsp::TwinCabinetType::Bludotone);
+}
+
+TEST(TwinAmpTest, VolumeIsThePotFromOneAndAHalfToTenAndBeyond)
+{
+    EXPECT_NEAR(TwinAmp::volumeForGain(10.0f), 1.0f, 1e-6f);
+    EXPECT_NEAR(TwinAmp::volumeForGain(11.0f) / TwinAmp::volumeForGain(10.0f), TwinAmp::kElevenGain, 1e-5f);
+    EXPECT_LT(TwinAmp::volumeForGain(0.0f), TwinAmp::volumeForGain(3.0f));
+    EXPECT_FLOAT_EQ(TwinAmp::potForGain(10.0f), 1.0f);
+}
+
+TEST(JaysTwinImplTest, StereoInputIsMixedToMonoAndBothChannelsCarryTheResult)
+{
+    constexpr size_t kBlock{16};
+    JaysTwinImpl<kBlock> impl{kFs};
+    TwinAmp reference{kFs};
+    AbacDsp::AudioBuffer<2, kBlock> in;
+    AbacDsp::AudioBuffer<2, kBlock> out;
+    for (size_t block = 0; block < 200; ++block)
+    {
+        std::array<float, kBlock> mono{};
+        for (size_t i = 0; i < kBlock; ++i)
+        {
+            const auto n = static_cast<float>(block * kBlock + i);
+            in(i, 0) = 0.2f * std::sin(0.03f * n);
+            in(i, 1) = 0.1f * std::sin(0.05f * n);
+            mono[i] = 0.5f * (in(i, 0) + in(i, 1));
+        }
+        impl.processBlock(in, out);
+        for (size_t i = 0; i < kBlock; ++i)
+        {
+            const float expected = reference.step(mono[i]);
+            EXPECT_EQ(out(i, 0), expected);
+            EXPECT_EQ(out(i, 1), expected);
+        }
+    }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "jaystwin",
+  "plugintype": "AmplifierPlugin",
+  "description": [
+    "A Fender Twin Reverb (AB763 blackface, vibrato channel) for guitar: its three preamp triodes, the tone stack, the bright switch, the phase inverter and the four 6L6GC power tubes with the amp's feedback, the spring reverb with its driver and recovery tubes, and a 2x12 open-back cabinet, with an optical tremolo (lamp and photocell) after the dry signal and the reverb return meet, so it chops the reverb tail too.\n",
+    "Bass, Mid and Treble are the real Twin tone stack: the knobs interact and the middle is always scooped. Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle."
+  ],
+  "patches": true,
+  "ports-control":
+  [
+    {"short": "BASS", "type": "dial", "display": "Bass", "symbol": "bass", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "MID", "type": "dial", "display": "Mid", "symbol": "mid", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "TRB", "type": "dial", "display": "Treble", "symbol": "treble", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "GAIN", "type": "dial", "display": "Gain", "symbol": "gain", "default": 3, "range": [0, 11, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "LEVL", "type": "dial", "display": "Level", "symbol": "level", "default": 0, "range": [-30, 12, 0.1, 1, false], "precision": 1, "unit": "dB"},
+    {"short": "BRT", "type": "switch", "display": "Bright", "symbol": "bright", "default": 0},
+    {"short": "REV", "type": "dial", "display": "Reverb", "symbol": "reverb", "default": 2, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "KICK", "type": "switch", "display": "Kick", "symbol": "kick", "default": 0, "momentary": true},
+    {"short": "SPR", "type": "drop", "display": "Spring", "symbol": "spring", "default": 0, "signed": false, "listitems": ["Two springs", "Three springs", "One spring"]},
+    {"short": "DCY", "type": "dial", "display": "Decay", "symbol": "decay", "default": 3.4, "range": [1.2, 4, 0.01, 1, false], "precision": 2, "unit": "s"},
+    {"short": "DWL", "type": "dial", "display": "Dwell", "symbol": "dwell", "default": 0, "range": [-24, 12, 0.1, 1, false], "precision": 1, "unit": "dB"},
+    {"short": "TSPD", "type": "dial", "display": "Speed", "symbol": "tremoloSpeed", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "TINT", "type": "dial", "display": "Intensity", "symbol": "tremoloIntensity", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "TORG", "type": "dial", "display": "Organic", "symbol": "tremoloOrganic", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "CAB", "type": "drop", "display": "Cabinet", "symbol": "cabinet", "default": 0, "signed": false, "listitems": ["Jensen", "Bludotone"]},
+    {"short": "QLT", "type": "drop", "display": "Reverb quality", "symbol": "quality", "default": 2, "signed": false, "listitems": ["Off", "Econ", "High"]},
+    {"short": "CPU", "type": "gauge", "gaugetype": "cpuload", "display": "CPU", "symbol": "cpu", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
+    {"short": "LVL", "type": "gauge", "gaugetype": "levels", "display": "Level", "symbol": "levelMeter", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
+    {"short": "FFT", "type": "gauge", "gaugetype": "spectrogram", "display": "Spectrogram", "symbol": "spectrogram"}
+  ],
+  "layout": {
+    "WINDOW_WIDTH": "900",
+    "WINDOW_HEIGHT": "700",
+    "type": "=5",
+    "composition": "R=(2:2:2:2:3) A1=(GAIN, LEVL, CAB) A2=(BRT, BASS, MID, TRB) A3=(REV, DCY, DWL, SPR, QLT, KICK) A4=(TSPD, TINT, TORG) A5=(LVL*400, CPU*150, FFT)"
+  },
+  "CPP":
+  {
+    "CLASS_NAME": "JaysTwinImpl<NumSamplesPerBlock>",
+    "INCLUDE_PEDAL": "impl/JaysTwinImpl.h",
+    "PROCMODE": "Stereo-Stereo"
+  }
+}

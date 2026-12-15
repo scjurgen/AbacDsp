@@ -1,0 +1,202 @@
+#pragma once
+
+#include <array>
+#include <cmath>
+#include <nlohmann/json.hpp>
+#include <string>
+#include <string_view>
+
+using json = nlohmann::json;
+
+// clang-format off
+struct PatchParameters
+{
+    enum class Id : int
+    {
+        bass            , // dial
+        mid             , // dial
+        treble          , // dial
+        gain            , // dial
+        level           , // dial
+        bright          , // switch
+        reverb          , // dial
+        kick            , // switch
+        spring          , // drop
+        decay           , // dial
+        dwell           , // dial
+        tremoloSpeed    , // dial
+        tremoloIntensity, // dial
+        tremoloOrganic  , // dial
+        cabinet         , // drop
+        quality          // drop
+    };
+float bass{5.0f};
+float mid{5.0f};
+float treble{5.0f};
+float gain{3.0f};
+float level{0.0f};
+bool bright{false};
+float reverb{2.0f};
+bool kick{false};
+size_t spring{0};
+float decay{3.4f};
+float dwell{0.0f};
+float tremoloSpeed{5.0f};
+float tremoloIntensity{0.0f};
+float tremoloOrganic{0.0f};
+size_t cabinet{0};
+size_t quality{2};
+
+
+    static constexpr auto paramNames = std::to_array<std::string_view>({
+        "bass",
+"mid",
+"treble",
+"gain",
+"level",
+"bright",
+"reverb",
+"kick",
+"spring",
+"decay",
+"dwell",
+"tremoloSpeed",
+"tremoloIntensity",
+"tremoloOrganic",
+"cabinet",
+"quality"
+    });
+//        "onOff", "patch", "input", "modulationDepth", "mix", "density", "threshold", "knee"});
+
+    static size_t count()
+    {
+        return paramNames.size();
+    }
+
+    template<Id ParamId>
+    [[nodiscard]] const auto& get() const
+    {
+        return const_cast<std::remove_const_t<decltype(std::as_const(*this).get<ParamId>())>&>(
+            std::as_const(*this).get<ParamId>());
+    }
+
+    template<Id ParamId>
+    auto& get()
+    {
+        if constexpr (ParamId == Id::bass) return bass;
+        else if constexpr (ParamId == Id::mid) return mid;
+        else if constexpr (ParamId == Id::treble) return treble;
+        else if constexpr (ParamId == Id::gain) return gain;
+        else if constexpr (ParamId == Id::level) return level;
+        else if constexpr (ParamId == Id::bright) return bright;
+        else if constexpr (ParamId == Id::reverb) return reverb;
+        else if constexpr (ParamId == Id::kick) return kick;
+        else if constexpr (ParamId == Id::spring) return spring;
+        else if constexpr (ParamId == Id::decay) return decay;
+        else if constexpr (ParamId == Id::dwell) return dwell;
+        else if constexpr (ParamId == Id::tremoloSpeed) return tremoloSpeed;
+        else if constexpr (ParamId == Id::tremoloIntensity) return tremoloIntensity;
+        else if constexpr (ParamId == Id::tremoloOrganic) return tremoloOrganic;
+        else if constexpr (ParamId == Id::cabinet) return cabinet;
+        else if constexpr (ParamId == Id::quality) return quality;
+
+    }
+
+    static constexpr std::string_view getName(const Id id)
+    {
+        return paramNames[static_cast<size_t>(id)];
+    }
+
+    void updateById(const Id id, const float value)
+    {
+        switch (id)
+        {
+ case Id::bass: if (!isEqual(get<Id::bass>(), value)) {get<Id::bass>() = value;m_modified = true;}
+break;
+ case Id::mid: if (!isEqual(get<Id::mid>(), value)) {get<Id::mid>() = value;m_modified = true;}
+break;
+ case Id::treble: if (!isEqual(get<Id::treble>(), value)) {get<Id::treble>() = value;m_modified = true;}
+break;
+ case Id::gain: if (!isEqual(get<Id::gain>(), value)) {get<Id::gain>() = value;m_modified = true;}
+break;
+ case Id::level: if (!isEqual(get<Id::level>(), value)) {get<Id::level>() = value;m_modified = true;}
+break;
+ case Id::bright: if (!isEqual(get<Id::bright>(), value)) {get<Id::bright>() = static_cast<bool>(value) ;m_modified = true;}
+break;
+ case Id::reverb: if (!isEqual(get<Id::reverb>(), value)) {get<Id::reverb>() = value;m_modified = true;}
+break;
+ case Id::kick: if (!isEqual(get<Id::kick>(), value)) {get<Id::kick>() = static_cast<bool>(value) ;m_modified = true;}
+break;
+ case Id::spring: if (!isEqual(get<Id::spring>(), value)) {get<Id::spring>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+ case Id::decay: if (!isEqual(get<Id::decay>(), value)) {get<Id::decay>() = value;m_modified = true;}
+break;
+ case Id::dwell: if (!isEqual(get<Id::dwell>(), value)) {get<Id::dwell>() = value;m_modified = true;}
+break;
+ case Id::tremoloSpeed: if (!isEqual(get<Id::tremoloSpeed>(), value)) {get<Id::tremoloSpeed>() = value;m_modified = true;}
+break;
+ case Id::tremoloIntensity: if (!isEqual(get<Id::tremoloIntensity>(), value)) {get<Id::tremoloIntensity>() = value;m_modified = true;}
+break;
+ case Id::tremoloOrganic: if (!isEqual(get<Id::tremoloOrganic>(), value)) {get<Id::tremoloOrganic>() = value;m_modified = true;}
+break;
+ case Id::cabinet: if (!isEqual(get<Id::cabinet>(), value)) {get<Id::cabinet>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+ case Id::quality: if (!isEqual(get<Id::quality>(), value)) {get<Id::quality>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+
+            default:
+                break;
+        }
+    }
+
+
+
+    [[nodiscard]] bool isModified() const
+    {
+        return m_modified;
+    }
+
+    void clearModified()
+    {
+        m_modified = false;
+    }
+
+private:
+    static bool isEqual(const float a, const float b)
+    {
+        return std::abs(a - b) < 1E-6f;
+    }
+    static bool isEqual(const int a, const float b)
+    {
+        return a == static_cast<int>(round(b));
+    }
+    static bool isEqual(const size_t a, const float b)
+    {
+        return a == static_cast<size_t>(round(b));
+    }
+    static bool isEqual(const bool a, const float b)
+    {
+        return a == static_cast<int>(round(b));
+    }
+    bool m_modified = false;
+};
+
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
+    PatchParameters,
+        bass            , // dial
+        mid             , // dial
+        treble          , // dial
+        gain            , // dial
+        level           , // dial
+        bright          , // switch
+        reverb          , // dial
+        kick            , // switch
+        spring          , // drop
+        decay           , // dial
+        dwell           , // dial
+        tremoloSpeed    , // dial
+        tremoloIntensity, // dial
+        tremoloOrganic  , // dial
+        cabinet         , // drop
+        quality          // drop
+)
