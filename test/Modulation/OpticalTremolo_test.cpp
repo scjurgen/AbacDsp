@@ -230,6 +230,39 @@ TEST(OpticalTremoloTest, GainStaysFiniteAndWithinTheDepthRange)
     }
 }
 
+TEST(OpticalTremoloTest, ResetReturnsToTheStateOfANewInstance)
+{
+    const auto configure = [](OpticalTremolo& sut)
+    {
+        sut.setRate(6.f);
+        sut.setOrganic(1.f, 5);
+    };
+    OpticalTremolo used{kSampleRate};
+    configure(used);
+    static_cast<void>(renderGain(used, 3.f));
+    used.reset();
+    OpticalTremolo fresh{kSampleRate};
+    configure(fresh);
+
+    EXPECT_EQ(renderGain(used, 2.f), renderGain(fresh, 2.f));
+}
+
+TEST(OpticalTremoloTest, RepeatingTheSameSeedContinuesTheSequence)
+{
+    OpticalTremolo whole{kSampleRate};
+    whole.setOrganic(1.f, 3);
+    const auto expected = renderGain(whole, 2.f);
+
+    OpticalTremolo split{kSampleRate};
+    split.setOrganic(1.f, 3);
+    auto actual = renderGain(split, 1.f);
+    split.setOrganic(1.f, 3);
+    const auto second = renderGain(split, 1.f);
+    actual.insert(actual.end(), second.begin(), second.end());
+
+    EXPECT_EQ(actual, expected);
+}
+
 TEST(OpticalTremoloTest, ProcessMatchesStepSampleBySample)
 {
     OpticalTremolo stepped{kSampleRate};

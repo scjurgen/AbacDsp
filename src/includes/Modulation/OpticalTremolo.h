@@ -77,13 +77,30 @@ class OpticalTremolo
         m_intensity = std::clamp(intensity, 0.f, 1.f);
     }
 
+    /// Changing only the amount continues the random sequence; a new seed restarts it. Amount 0 clears the jitter.
     void setOrganic(const float amount, const uint64_t seed = Random::kDefaultSeed) noexcept
     {
         m_amount = std::clamp(amount, 0.f, 1.f);
-        m_random.seed(seed);
-        m_cycle = Cycle{};
-        m_drift = 0.f;
-        m_driftScale = 1.f;
+        if (seed != m_seed)
+        {
+            m_seed = seed;
+            m_random.seed(seed);
+        }
+        if (m_amount <= 0.f)
+        {
+            clearOrganic();
+        }
+    }
+
+    /// Back to the state of a new instance: phase, gain, lamp and the random sequence of the current seed.
+    void reset() noexcept
+    {
+        m_random.seed(m_seed);
+        clearOrganic();
+        m_sinceControl = 0;
+        m_phase = 0.f;
+        m_db = 0.f;
+        m_wasLit = false;
     }
 
     [[nodiscard]] float step(const float in) noexcept
@@ -199,6 +216,13 @@ class OpticalTremolo
         }
     }
 
+    void clearOrganic() noexcept
+    {
+        m_cycle = Cycle{};
+        m_drift = 0.f;
+        m_driftScale = 1.f;
+    }
+
     void startCycle() noexcept
     {
         if (m_amount <= 0.f)
@@ -230,6 +254,7 @@ class OpticalTremolo
     std::array<float, kRateTableSize> m_up{};
     std::array<float, kGainTableSize> m_gain{};
     Random m_random;
+    uint64_t m_seed{Random::kDefaultSeed};
     Cycle m_cycle;
     float m_phaseIncrement{0.f};
     float m_intensity{1.f};
