@@ -48,6 +48,12 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Koren, Improved vacuum-tube models for SPICE simulations (Glass Audio 1996)](https://www.normankoren.com/Audio/Tubemodspice_article.html) | `KorenTube.h`, `TriodeStage.h`, `PushPullPowerStage.h`. Triode and pentode equations, 12AX7 / 12AT7 / 6L6GC parameters. Personal site, snapshot in the notes below. |
 | [Pakarinen, Yeh, A review of digital techniques for modeling vacuum-tube guitar amplifiers (CMJ 2009), doi:10.1162/comj.2009.33.2.85](https://doi.org/10.1162/comj.2009.33.2.85) | `GridCoupling.h`. Grid current, coupling capacitors, bias shift and blocking. |
 | [Parker, Zavalishin, Le Bivic, Reducing the aliasing of nonlinear waveshaping using continuous-time convolution (DAFx-16)](https://www.dafx.de/paper-archive/2016/dafxpapers/20-DAFx-16_paper_41-PN.pdf) | `TabulatedCurve.h`. First-order antiderivative antialiasing. |
+| [Yeh, Smith, Discretization of the '59 Fender Bassman tone stack (DAFx-06)](https://ccrma.stanford.edu/~dtyeh/tonestack/) | `FenderToneStack.h`. Closed-form TMB tone stack, the form the loaded variant extends |
+| [Rob Robinette, AB763 model differences](https://robrobinette.com/AB763_Model_Differences.htm) | `FenderToneStack.h`, Twin Reverb tone stack values |
+| [Rob Robinette, Bassman 5F6-A annotated schematic](https://robrobinette.com/images/Guitar/Bassman/5F6A_Annotated_Fender_Schematic.pdf) | `FenderToneStack.h`, Bassman tone stack values |
+| [Yet Another Tonestack Calculator](https://github.com/why-trv/yet-another-tonestack-calculator) | `examples/jaystwin/`, `documentation/JaysTwin/yatsc_bassman_5f6a.csv`: the Bassman model that `FenderToneStack_test.cpp` checks against (the tool: https://tonestack.yuriturov.com) |
+| [Half-band filter](https://en.wikipedia.org/wiki/Half-band_filter) | `HalfbandFir.h` |
+| [Kaiser window](https://en.wikipedia.org/wiki/Kaiser_window) | `HalfbandFir.h` |
 | [Digital audio resampling (JOS)](https://ccrma.stanford.edu/~jos/resample/) | `Sinc/SincFilter.h` |
 | [Modal representation (JOS)](https://ccrma.stanford.edu/~jos/pasp/Modal_Representation.html) | `BiquadResoBandPassParallel.h`, `ResoGenerator.h` |
 | [AoS and SoA](https://en.wikipedia.org/wiki/AoS_and_SoA) | `BiquadResoBPParallelSIMD.h`, `ResoParallelSIMD.h` |
@@ -61,6 +67,7 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Dispersion (JOS)](https://ccrma.stanford.edu/~jos/pasp/Dispersion.html) | `DispersionDelay.h`, allpass-induced frequency-dependent delay |
 | [Wow and flutter](https://en.wikipedia.org/wiki/Wow_and_flutter) | `VariSpeedTapeDelay.h`, `Flutter.h`, `Wow.h` |
 | [Ring modulation](https://en.wikipedia.org/wiki/Ring_modulation) | `RingModulator.h`, `WaveTableRingModulator.h` |
+| [GuitMod, Tremolo amplitude envelope, Fender '65 Twin Reverb blackface](https://guitmod.wordpress.com/2016/09/22/tremolo-amplitude-envelope-fender-65-twin-reverb-blackface/) | `OpticalTremolo.h` (via `documentation/JaysTwin/README.md`): the measured envelope its constants are fitted to. The figure is not in this repository |
 
 ## Diffusion and reverb
 
@@ -87,7 +94,7 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Hann window (JOS)](https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html) | `HarmonicSpectrum.h` |
 | [Grandke 1983, doi:10.1109/TIM.1983.4315077](https://doi.org/10.1109/TIM.1983.4315077) | `HarmonicSpectrum.h` |
 | [Butterworth filter](https://en.wikipedia.org/wiki/Butterworth_filter) | `HarmonicSpectrum.h` (decimation lowpass) |
-| [Bilinear transform](https://en.wikipedia.org/wiki/Bilinear_transform) | `HarmonicSpectrum.h` (theory of the decimation chart) |
+| [Bilinear transform](https://en.wikipedia.org/wiki/Bilinear_transform) | `BilinearTransform.h`, `HarmonicSpectrum.h` (theory of the decimation chart) |
 | [Mel scale](https://en.wikipedia.org/wiki/Mel_scale) | `MelSpectroGram`, `MelColumns.h` |
 | [Constant-Q transform](https://en.wikipedia.org/wiki/Constant-Q_transform) | `OctaveBandAnalyzer.h` |
 | [Hidden-line removal](https://en.wikipedia.org/wiki/Hidden-line_removal) | `FloatingHorizonFFTImage` |
