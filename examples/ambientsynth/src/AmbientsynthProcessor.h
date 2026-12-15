@@ -625,13 +625,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else

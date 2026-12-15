@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 using json = nlohmann::json;
@@ -12,76 +13,45 @@ struct PatchParameters
 {
     enum class Id : int
     {
-        mode          , // drop
-        vol           , // dial
-        reverbLevel   , // dial
-        x             , // dial
-        y             , // dial
-        attack        , // dial
-        decay         , // dial
-        decaySkew     , // dial
-        spread        , // dial
-        type          , // drop
-        skew          , // dial
-        Spread        , // dial
-        randPower     , // dial
-        randExcitation, // dial
-        softExcitation, // dial
-        sparkleTime   , // dial
-        sparkleRand   , // dial
-        minHarmonics  , // dial
-        maxHarmonics  , // dial
-        minPbNote     , // dial
-        maxPbNote     , // dial
-        rangePb        // dial
+        mode       , // drop
+        vol        , // dial
+        reverbLevel, // dial
+        luaParam1  , // dial
+        luaParam2  , // dial
+        luaParam3  , // dial
+        luaParam4  , // dial
+        luaParam5  , // dial
+        luaParam6  , // dial
+        luaParam7  , // dial
+        luaParam8  , // dial
+        script      // script
     };
 size_t mode{1};
 float vol{0.0f};
 float reverbLevel{-24.0f};
-float x{25.0f};
-float y{25.0f};
-float attack{1.0f};
-float decay{2.0f};
-float decaySkew{0.0f};
-float spread{0.0f};
-size_t type{0};
-float skew{0.0f};
-float Spread{0.0f};
-float randPower{0.0f};
-float randExcitation{0.0f};
-float softExcitation{0.0f};
-float sparkleTime{0.0f};
-float sparkleRand{0.0f};
-float minHarmonics{5.0f};
-float maxHarmonics{10.0f};
-float minPbNote{25.0f};
-float maxPbNote{120.0f};
-float rangePb{12.0f};
+float luaParam1{0.0f};
+float luaParam2{0.0f};
+float luaParam3{0.0f};
+float luaParam4{0.0f};
+float luaParam5{0.0f};
+float luaParam6{0.0f};
+float luaParam7{0.0f};
+float luaParam8{0.0f};
+std::string script{};
 
 
     static constexpr auto paramNames = std::to_array<std::string_view>({
         "mode",
 "vol",
 "reverbLevel",
-"x",
-"y",
-"attack",
-"decay",
-"decaySkew",
-"spread",
-"type",
-"skew",
-"Spread",
-"randPower",
-"randExcitation",
-"softExcitation",
-"sparkleTime",
-"sparkleRand",
-"minHarmonics",
-"maxHarmonics",
-"minPbNote",
-"maxPbNote",
-"rangePb"
+"luaParam1",
+"luaParam2",
+"luaParam3",
+"luaParam4",
+"luaParam5",
+"luaParam6",
+"luaParam7",
+"luaParam8"
     });
 //        "onOff", "patch", "input", "modulationDepth", "mix", "density", "threshold", "knee"});
 
@@ -103,25 +73,15 @@ float rangePb{12.0f};
         if constexpr (ParamId == Id::mode) return mode;
         else if constexpr (ParamId == Id::vol) return vol;
         else if constexpr (ParamId == Id::reverbLevel) return reverbLevel;
-        else if constexpr (ParamId == Id::x) return x;
-        else if constexpr (ParamId == Id::y) return y;
-        else if constexpr (ParamId == Id::attack) return attack;
-        else if constexpr (ParamId == Id::decay) return decay;
-        else if constexpr (ParamId == Id::decaySkew) return decaySkew;
-        else if constexpr (ParamId == Id::spread) return spread;
-        else if constexpr (ParamId == Id::type) return type;
-        else if constexpr (ParamId == Id::skew) return skew;
-        else if constexpr (ParamId == Id::Spread) return Spread;
-        else if constexpr (ParamId == Id::randPower) return randPower;
-        else if constexpr (ParamId == Id::randExcitation) return randExcitation;
-        else if constexpr (ParamId == Id::softExcitation) return softExcitation;
-        else if constexpr (ParamId == Id::sparkleTime) return sparkleTime;
-        else if constexpr (ParamId == Id::sparkleRand) return sparkleRand;
-        else if constexpr (ParamId == Id::minHarmonics) return minHarmonics;
-        else if constexpr (ParamId == Id::maxHarmonics) return maxHarmonics;
-        else if constexpr (ParamId == Id::minPbNote) return minPbNote;
-        else if constexpr (ParamId == Id::maxPbNote) return maxPbNote;
-        else if constexpr (ParamId == Id::rangePb) return rangePb;
+        else if constexpr (ParamId == Id::luaParam1) return luaParam1;
+        else if constexpr (ParamId == Id::luaParam2) return luaParam2;
+        else if constexpr (ParamId == Id::luaParam3) return luaParam3;
+        else if constexpr (ParamId == Id::luaParam4) return luaParam4;
+        else if constexpr (ParamId == Id::luaParam5) return luaParam5;
+        else if constexpr (ParamId == Id::luaParam6) return luaParam6;
+        else if constexpr (ParamId == Id::luaParam7) return luaParam7;
+        else if constexpr (ParamId == Id::luaParam8) return luaParam8;
+        else if constexpr (ParamId == Id::script) return script;
 
     }
 
@@ -140,49 +100,31 @@ break;
 break;
  case Id::reverbLevel: if (!isEqual(get<Id::reverbLevel>(), value)) {get<Id::reverbLevel>() = value;m_modified = true;}
 break;
- case Id::x: if (!isEqual(get<Id::x>(), value)) {get<Id::x>() = value;m_modified = true;}
+ case Id::luaParam1: if (!isEqual(get<Id::luaParam1>(), value)) {get<Id::luaParam1>() = value;m_modified = true;}
 break;
- case Id::y: if (!isEqual(get<Id::y>(), value)) {get<Id::y>() = value;m_modified = true;}
+ case Id::luaParam2: if (!isEqual(get<Id::luaParam2>(), value)) {get<Id::luaParam2>() = value;m_modified = true;}
 break;
- case Id::attack: if (!isEqual(get<Id::attack>(), value)) {get<Id::attack>() = value;m_modified = true;}
+ case Id::luaParam3: if (!isEqual(get<Id::luaParam3>(), value)) {get<Id::luaParam3>() = value;m_modified = true;}
 break;
- case Id::decay: if (!isEqual(get<Id::decay>(), value)) {get<Id::decay>() = value;m_modified = true;}
+ case Id::luaParam4: if (!isEqual(get<Id::luaParam4>(), value)) {get<Id::luaParam4>() = value;m_modified = true;}
 break;
- case Id::decaySkew: if (!isEqual(get<Id::decaySkew>(), value)) {get<Id::decaySkew>() = value;m_modified = true;}
+ case Id::luaParam5: if (!isEqual(get<Id::luaParam5>(), value)) {get<Id::luaParam5>() = value;m_modified = true;}
 break;
- case Id::spread: if (!isEqual(get<Id::spread>(), value)) {get<Id::spread>() = value;m_modified = true;}
+ case Id::luaParam6: if (!isEqual(get<Id::luaParam6>(), value)) {get<Id::luaParam6>() = value;m_modified = true;}
 break;
- case Id::type: if (!isEqual(get<Id::type>(), value)) {get<Id::type>() = static_cast<size_t>(value) ;m_modified = true;}
+ case Id::luaParam7: if (!isEqual(get<Id::luaParam7>(), value)) {get<Id::luaParam7>() = value;m_modified = true;}
 break;
- case Id::skew: if (!isEqual(get<Id::skew>(), value)) {get<Id::skew>() = value;m_modified = true;}
+ case Id::luaParam8: if (!isEqual(get<Id::luaParam8>(), value)) {get<Id::luaParam8>() = value;m_modified = true;}
 break;
- case Id::Spread: if (!isEqual(get<Id::Spread>(), value)) {get<Id::Spread>() = value;m_modified = true;}
-break;
- case Id::randPower: if (!isEqual(get<Id::randPower>(), value)) {get<Id::randPower>() = value;m_modified = true;}
-break;
- case Id::randExcitation: if (!isEqual(get<Id::randExcitation>(), value)) {get<Id::randExcitation>() = value;m_modified = true;}
-break;
- case Id::softExcitation: if (!isEqual(get<Id::softExcitation>(), value)) {get<Id::softExcitation>() = value;m_modified = true;}
-break;
- case Id::sparkleTime: if (!isEqual(get<Id::sparkleTime>(), value)) {get<Id::sparkleTime>() = value;m_modified = true;}
-break;
- case Id::sparkleRand: if (!isEqual(get<Id::sparkleRand>(), value)) {get<Id::sparkleRand>() = value;m_modified = true;}
-break;
- case Id::minHarmonics: if (!isEqual(get<Id::minHarmonics>(), value)) {get<Id::minHarmonics>() = value;m_modified = true;}
-break;
- case Id::maxHarmonics: if (!isEqual(get<Id::maxHarmonics>(), value)) {get<Id::maxHarmonics>() = value;m_modified = true;}
-break;
- case Id::minPbNote: if (!isEqual(get<Id::minPbNote>(), value)) {get<Id::minPbNote>() = value;m_modified = true;}
-break;
- case Id::maxPbNote: if (!isEqual(get<Id::maxPbNote>(), value)) {get<Id::maxPbNote>() = value;m_modified = true;}
-break;
- case Id::rangePb: if (!isEqual(get<Id::rangePb>(), value)) {get<Id::rangePb>() = value;m_modified = true;}
-break;
+ case Id::script: break;
 
             default:
                 break;
         }
     }
+
+void updateScript(const std::string& value) { if (script != value) { script = value; m_modified = true; } }
+
 
     [[nodiscard]] bool isModified() const
     {
@@ -209,33 +151,23 @@ private:
     }
     static bool isEqual(const bool a, const float b)
     {
-        return a == (static_cast<int>(round(b)))?false:true;
+        return a == static_cast<int>(round(b));
     }
     bool m_modified = false;
 };
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     PatchParameters,
-        mode          , // drop
-        vol           , // dial
-        reverbLevel   , // dial
-        x             , // dial
-        y             , // dial
-        attack        , // dial
-        decay         , // dial
-        decaySkew     , // dial
-        spread        , // dial
-        type          , // drop
-        skew          , // dial
-        Spread        , // dial
-        randPower     , // dial
-        randExcitation, // dial
-        softExcitation, // dial
-        sparkleTime   , // dial
-        sparkleRand   , // dial
-        minHarmonics  , // dial
-        maxHarmonics  , // dial
-        minPbNote     , // dial
-        maxPbNote     , // dial
-        rangePb        // dial
+        mode       , // drop
+        vol        , // dial
+        reverbLevel, // dial
+        luaParam1  , // dial
+        luaParam2  , // dial
+        luaParam3  , // dial
+        luaParam4  , // dial
+        luaParam5  , // dial
+        luaParam6  , // dial
+        luaParam7  , // dial
+        luaParam8  , // dial
+        script      // script
 )

@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 using json = nlohmann::json;
@@ -166,6 +167,8 @@ break;
         }
     }
 
+
+
     [[nodiscard]] bool isModified() const
     {
         return m_modified;
@@ -191,7 +194,7 @@ private:
     }
     static bool isEqual(const bool a, const float b)
     {
-        return a == (static_cast<int>(round(b)))?false:true;
+        return a == static_cast<int>(round(b));
     }
     bool m_modified = false;
 };

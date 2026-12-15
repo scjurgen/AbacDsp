@@ -14,7 +14,7 @@
 #include "impl/CcMapping.h"
 #include "impl/CcSettings.h"
 #include "impl/FileIo.h"
-#include "impl/GenericImpl.h"
+#include "impl/StubImpl.h"
 
 class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::AudioProcessorValueTreeState::Listener
 {
@@ -55,7 +55,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
 
     void prepareToPlay(const double sampleRate, const int samplesPerBlock) override
     {
-        pluginRunner = std::make_unique<GenericImpl<NumSamplesPerBlock>>(RateNormalizer::kInternalSampleRate);
+        pluginRunner = std::make_unique<StubImpl<NumSamplesPerBlock>>(RateNormalizer::kInternalSampleRate);
 
         fixedRunner = std::make_unique<RateNormalizer>(static_cast<float>(sampleRate),
                                                        [this](const AbacDsp::AudioBuffer<2, NumSamplesPerBlock>& input,
@@ -228,29 +228,34 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("level", 1), "Level", juce::NormalisableRange<float>(-60, 12, 0.1, 1, false), 0,
+            juce::ParameterID("level", 1), juce::String::fromUTF8("Level"),
+            juce::NormalisableRange<float>(-60, 12, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID("type", 1), "Type", juce::StringArray{"linear cut", "tanh", "atan", "1/sqrt", "rectify"},
+            juce::ParameterID("type", 1), juce::String::fromUTF8("Type"),
+            juce::StringArray{juce::String::fromUTF8("linear cut"), juce::String::fromUTF8("tanh"),
+                              juce::String::fromUTF8("atan"), juce::String::fromUTF8("1/sqrt"),
+                              juce::String::fromUTF8("rectify")},
             0));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("preboostLow", 1), "Preboost Low", juce::NormalisableRange<float>(-32, 32, 0.1, 1, false),
-            0,
-            juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
-                [](float value, int) { return juce::String(value, 1) + " dB"; })));
-        params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("preboostHigh", 1), "Preboost High",
+            juce::ParameterID("preboostLow", 1), juce::String::fromUTF8("Preboost Low"),
             juce::NormalisableRange<float>(-32, 32, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("crossOver", 1), "Cross Over", juce::NormalisableRange<float>(100, 10000, 1, 0.5, false),
-            800,
+            juce::ParameterID("preboostHigh", 1), juce::String::fromUTF8("Preboost High"),
+            juce::NormalisableRange<float>(-32, 32, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " dB"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("crossOver", 1), juce::String::fromUTF8("Cross Over"),
+            juce::NormalisableRange<float>(100, 10000, 1, 0.5, false), 800,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " Hz"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("cut", 1), "Cut", juce::NormalisableRange<float>(100, 20000, 1, 0.5, false), 8000,
+            juce::ParameterID("cut", 1), juce::String::fromUTF8("Cut"),
+            juce::NormalisableRange<float>(100, 20000, 1, 0.5, false), 8000,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " Hz"; })));
 
@@ -335,37 +340,37 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("level"))
         {
             const auto& range = m_parameters.getParameterRange("level");
-            float normalized = range.convertTo0to1(params.level);
+            float normalized = range.convertTo0to1(static_cast<float>(params.level));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("type"))
         {
             const auto& range = m_parameters.getParameterRange("type");
-            float normalized = range.convertTo0to1(params.type);
+            float normalized = range.convertTo0to1(static_cast<float>(params.type));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("preboostLow"))
         {
             const auto& range = m_parameters.getParameterRange("preboostLow");
-            float normalized = range.convertTo0to1(params.preboostLow);
+            float normalized = range.convertTo0to1(static_cast<float>(params.preboostLow));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("preboostHigh"))
         {
             const auto& range = m_parameters.getParameterRange("preboostHigh");
-            float normalized = range.convertTo0to1(params.preboostHigh);
+            float normalized = range.convertTo0to1(static_cast<float>(params.preboostHigh));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("crossOver"))
         {
             const auto& range = m_parameters.getParameterRange("crossOver");
-            float normalized = range.convertTo0to1(params.crossOver);
+            float normalized = range.convertTo0to1(static_cast<float>(params.crossOver));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("cut"))
         {
             const auto& range = m_parameters.getParameterRange("cut");
-            float normalized = range.convertTo0to1(params.cut);
+            float normalized = range.convertTo0to1(static_cast<float>(params.cut));
             p->setValueNotifyingHost(normalized);
         }
     }
@@ -389,13 +394,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -446,7 +451,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 pluginRunner->processMidi(msg.data);
             }
         }
-        if ((getTotalNumInputChannels() == 2) && (getTotalNumOutputChannels() == 2))
+        if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
         }
@@ -478,7 +483,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     int m_program{0};
 
     std::unique_ptr<RateNormalizer> fixedRunner;
-    std::unique_ptr<GenericImpl<NumSamplesPerBlock>> pluginRunner;
+    std::unique_ptr<StubImpl<NumSamplesPerBlock>> pluginRunner;
 
     juce::AudioProcessorValueTreeState m_parameters;
     std::vector<int> m_patchIndex;

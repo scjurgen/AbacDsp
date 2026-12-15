@@ -17,6 +17,7 @@
 #include "inc/GrooveBrowserWindow.h"
 #include "inc/GuiConstants.h"
 #include "inc/MomentaryToggleButton.h"
+#include "inc/SectionDivider.h"
 #include "inc/SliceWaveDisplay.h"
 #include "inc/SpectrogramDisplay.h"
 #include "inc/StatusBar.h"

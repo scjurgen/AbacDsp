@@ -246,53 +246,63 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("gain", 1), "Gain", juce::NormalisableRange<float>(-60, 60, 0.1, 1, false), 0,
+            juce::ParameterID("gain", 1), juce::String::fromUTF8("Gain"),
+            juce::NormalisableRange<float>(-60, 60, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("dry", 1), "Dry", juce::NormalisableRange<float>(-100, 12, 0.1, 1, false), 0,
+            juce::ParameterID("dry", 1), juce::String::fromUTF8("Dry"),
+            juce::NormalisableRange<float>(-100, 12, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("wet", 1), "Wet", juce::NormalisableRange<float>(-100, 12, 0.1, 1, false), 0,
+            juce::ParameterID("wet", 1), juce::String::fromUTF8("Wet"),
+            juce::NormalisableRange<float>(-100, 12, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("timeInMs", 1), "Time", juce::NormalisableRange<float>(1, 10000, 0.1, 0.3, false), 200,
+            juce::ParameterID("timeInMs", 1), juce::String::fromUTF8("Time"),
+            juce::NormalisableRange<float>(1, 10000, 0.1, 0.3, false), 200,
             juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " ms"; })));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("hostSync", 1), "Host Sync", 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("hostSync", 1),
+                                                                    juce::String::fromUTF8("Host Sync"), 0));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID("syncDivision", 1), "Sync Division",
-            juce::StringArray{"1/1", "1/2", "1/2.", "1/2T", "1/4", "1/4.", "1/4T", "1/8", "1/8.", "1/8T", "1/16",
-                              "1/16.", "1/16T"},
+            juce::ParameterID("syncDivision", 1), juce::String::fromUTF8("Sync Division"),
+            juce::StringArray{
+                juce::String::fromUTF8("1/1"), juce::String::fromUTF8("1/2"), juce::String::fromUTF8("1/2."),
+                juce::String::fromUTF8("1/2T"), juce::String::fromUTF8("1/4"), juce::String::fromUTF8("1/4."),
+                juce::String::fromUTF8("1/4T"), juce::String::fromUTF8("1/8"), juce::String::fromUTF8("1/8."),
+                juce::String::fromUTF8("1/8T"), juce::String::fromUTF8("1/16"), juce::String::fromUTF8("1/16."),
+                juce::String::fromUTF8("1/16T")},
             4));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("feedback", 1), "Feedback", juce::NormalisableRange<float>(-100, 100, 0.1, 1, false), 0,
+            juce::ParameterID("feedback", 1), juce::String::fromUTF8("Feedback"),
+            juce::NormalisableRange<float>(-100, 100, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("%").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " %"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("lowPass", 1), "Low pass cutoff",
+            juce::ParameterID("lowPass", 1), juce::String::fromUTF8("Low pass cutoff"),
             juce::NormalisableRange<float>(100, 20000, 1, 0.3, false), 12000,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " Hz"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("highPass", 1), "High pass cutoff",
+            juce::ParameterID("highPass", 1), juce::String::fromUTF8("High pass cutoff"),
             juce::NormalisableRange<float>(20, 20000, 1, 0.3, false), 50,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " Hz"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("allPass", 1), "All pass cutoff",
+            juce::ParameterID("allPass", 1), juce::String::fromUTF8("All pass cutoff"),
             juce::NormalisableRange<float>(100, 20000, 1, 0.3, false), 1500,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 0) + " Hz"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("modDepth", 1), "Modulation depth", juce::NormalisableRange<float>(0, 100, 0.1, 1, false),
-            0,
+            juce::ParameterID("modDepth", 1), juce::String::fromUTF8("Modulation depth"),
+            juce::NormalisableRange<float>(0, 100, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("%").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " %"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("modSpeed", 1), "Modulation speed",
+            juce::ParameterID("modSpeed", 1), juce::String::fromUTF8("Modulation speed"),
             juce::NormalisableRange<float>(0.05, 20, 0.1, 0.3, false), 0.25,
             juce::AudioParameterFloatAttributes{}.withLabel("Hz").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " Hz"; })));
@@ -414,73 +424,73 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("gain"))
         {
             const auto& range = m_parameters.getParameterRange("gain");
-            float normalized = range.convertTo0to1(params.gain);
+            float normalized = range.convertTo0to1(static_cast<float>(params.gain));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("dry"))
         {
             const auto& range = m_parameters.getParameterRange("dry");
-            float normalized = range.convertTo0to1(params.dry);
+            float normalized = range.convertTo0to1(static_cast<float>(params.dry));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("wet"))
         {
             const auto& range = m_parameters.getParameterRange("wet");
-            float normalized = range.convertTo0to1(params.wet);
+            float normalized = range.convertTo0to1(static_cast<float>(params.wet));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("timeInMs"))
         {
             const auto& range = m_parameters.getParameterRange("timeInMs");
-            float normalized = range.convertTo0to1(params.timeInMs);
+            float normalized = range.convertTo0to1(static_cast<float>(params.timeInMs));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("hostSync"))
         {
             const auto& range = m_parameters.getParameterRange("hostSync");
-            float normalized = range.convertTo0to1(params.hostSync);
+            float normalized = range.convertTo0to1(static_cast<float>(params.hostSync));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("syncDivision"))
         {
             const auto& range = m_parameters.getParameterRange("syncDivision");
-            float normalized = range.convertTo0to1(params.syncDivision);
+            float normalized = range.convertTo0to1(static_cast<float>(params.syncDivision));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("feedback"))
         {
             const auto& range = m_parameters.getParameterRange("feedback");
-            float normalized = range.convertTo0to1(params.feedback);
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedback));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("lowPass"))
         {
             const auto& range = m_parameters.getParameterRange("lowPass");
-            float normalized = range.convertTo0to1(params.lowPass);
+            float normalized = range.convertTo0to1(static_cast<float>(params.lowPass));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("highPass"))
         {
             const auto& range = m_parameters.getParameterRange("highPass");
-            float normalized = range.convertTo0to1(params.highPass);
+            float normalized = range.convertTo0to1(static_cast<float>(params.highPass));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("allPass"))
         {
             const auto& range = m_parameters.getParameterRange("allPass");
-            float normalized = range.convertTo0to1(params.allPass);
+            float normalized = range.convertTo0to1(static_cast<float>(params.allPass));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("modDepth"))
         {
             const auto& range = m_parameters.getParameterRange("modDepth");
-            float normalized = range.convertTo0to1(params.modDepth);
+            float normalized = range.convertTo0to1(static_cast<float>(params.modDepth));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("modSpeed"))
         {
             const auto& range = m_parameters.getParameterRange("modSpeed");
-            float normalized = range.convertTo0to1(params.modSpeed);
+            float normalized = range.convertTo0to1(static_cast<float>(params.modSpeed));
             p->setValueNotifyingHost(normalized);
         }
     }
@@ -504,13 +514,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -546,12 +556,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         return m_fileIo.renamePatchNamed(oldName.toStdString(), newName.toStdString());
     }
 
+
     void computeCpuLoad(std::chrono::nanoseconds elapsed, size_t numSamples)
     {
         samplesProcessed += numSamples;
         elapsedTotalNanoSeconds += static_cast<size_t>(elapsed.count());
         constexpr float secondsPoll = 0.5f;
-        if (samplesProcessed > m_sampleRate * secondsPoll)
+        if (static_cast<float>(samplesProcessed) > static_cast<float>(m_sampleRate) * secondsPoll)
         {
             const auto pRate = static_cast<float>(100.0 * static_cast<double>(elapsedTotalNanoSeconds) /
                                                   (secondsPoll * 1'000'000'000.0));
@@ -559,7 +570,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_runningWindowCpu -= m_avgCpu[m_head];
             m_avgCpu[m_head++] = static_cast<size_t>(pRate * 100.f);
             m_head = m_head % m_avgCpu.size();
-            m_cpuLoad.store(m_runningWindowCpu * 0.01f / m_avgCpu.size());
+            m_cpuLoad.store(static_cast<float>(m_runningWindowCpu) * 0.01f / static_cast<float>(m_avgCpu.size()));
             elapsedTotalNanoSeconds = 0;
             samplesProcessed = 0;
         }
@@ -592,6 +603,8 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 auto transport = pluginRunner->hostTransport();
                 ++transport.updateCount;
                 transport.isPlaying = position->getIsPlaying();
+                transport.isLooping = position->getIsLooping();
+                transport.isRecording = position->getIsRecording();
                 if (const auto bpm = position->getBpm())
                 {
                     transport.bpm = *bpm;
@@ -600,14 +613,19 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 {
                     transport.ppqPosition = *ppq;
                 }
+                if (const auto timeInSeconds = position->getTimeInSeconds())
+                {
+                    transport.timeInSeconds = *timeInSeconds;
+                }
                 if (const auto timeSig = position->getTimeSignature())
                 {
                     transport.beatsPerBar = static_cast<float>(timeSig->numerator);
+                    transport.timeSigDenominator = timeSig->denominator;
                 }
                 pluginRunner->setHostTransport(transport);
             }
         }
-        if ((getTotalNumInputChannels() == 2) && (getTotalNumOutputChannels() == 2))
+        if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
         }

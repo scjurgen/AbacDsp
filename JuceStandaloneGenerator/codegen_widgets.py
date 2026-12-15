@@ -8,6 +8,7 @@ _WIDGET_SUFFIX = {
     "drop": "Drop",
     "gauge": "Gauge",
     "label": "Label",
+    "divider": "Divider",
     "luacontrolarea": "LuaControlArea",
 }
 
@@ -149,6 +150,9 @@ def create_widgets_decl(blueprint: Blueprint) -> str:
             case "label":
                 varname = f"{symbol}Label"
                 result += f"juce::Label {varname}{{}};\n"
+            case "divider":
+                varname = f"{symbol}Divider"
+                result += f"SectionDivider {varname}{{}};\n"
             case "luacontrolarea":
                 varname = f"{symbol}LuaControlArea"
                 result += f"LuaControlArea {varname}{{}};\n"
@@ -216,6 +220,9 @@ def create_init_widgets(blueprint: Blueprint) -> str:
                 varname += "Label"
                 result += f"""{add_fn}({varname}); {varname}.setText(juce::String::fromUTF8("{item['display']}"), juce::dontSendNotification);
                 {varname}.setTooltip(juce::String::fromUTF8("{tooltip_text_for(item)}"));\n"""
+            case "divider":
+                varname += "Divider"
+                result += f"""{add_fn}({varname});\n"""
             case "luacontrolarea":
                 varname += "LuaControlArea"
                 result += f"""{add_fn}({varname});\n"""

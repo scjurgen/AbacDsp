@@ -5,6 +5,7 @@
  * Keep the file readonly
  */
 
+#include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Analysis/EnvelopeFollower.h"
@@ -41,7 +42,12 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.addParameterListener("subVolume", this);
         m_parameters.addParameterListener("onOff", this);
         m_parameters.addParameterListener("hostSync", this);
+        m_parameters.addParameterListener("analysisMode", this);
+        m_parameters.addParameterListener("analysisGrid", this);
+        m_parameters.addParameterListener("analysisBars", this);
         m_parameters.addParameterListener("preset", this);
+        m_parameters.addParameterListener("voicing", this);
+        m_parameters.addParameterListener("drumKit", this);
         m_parameters.addParameterListener("swingRatio", this);
 
         for (size_t i = 0; i < 5; ++i)
@@ -51,6 +57,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_ccActive[i].valueHigh.store(kDefaultCcMappings[i].valueHigh, std::memory_order_relaxed);
         }
         m_fileIo.initialize(m_patchIndex);
+        initAuthoringServer();
     }
     ~AudioPluginAudioProcessor() override
     {
@@ -61,13 +68,23 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.removeParameterListener("subVolume", this);
         m_parameters.removeParameterListener("onOff", this);
         m_parameters.removeParameterListener("hostSync", this);
+        m_parameters.removeParameterListener("analysisMode", this);
+        m_parameters.removeParameterListener("analysisGrid", this);
+        m_parameters.removeParameterListener("analysisBars", this);
         m_parameters.removeParameterListener("preset", this);
+        m_parameters.removeParameterListener("voicing", this);
+        m_parameters.removeParameterListener("drumKit", this);
         m_parameters.removeParameterListener("swingRatio", this);
     }
 
     void prepareToPlay(const double sampleRate, const int samplesPerBlock) override
     {
         pluginRunner = std::make_unique<MetronomeImpl<NumSamplesPerBlock>>(RateNormalizer::kInternalSampleRate);
+        pluginRunner->setImportResolver([](const std::string_view name) { return FileIo::resolveLibraryScript(name); });
+        if (!m_fileIo.currentScript().empty())
+        {
+            pluginRunner->setScript(m_fileIo.currentScript());
+        }
 
         fixedRunner = std::make_unique<RateNormalizer>(static_cast<float>(sampleRate),
                                                        [this](const AbacDsp::AudioBuffer<2, NumSamplesPerBlock>& input,
@@ -95,6 +112,9 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 m_ccActive[i].valueHigh.store(clampToParamRange(i, entry.valueHigh), std::memory_order_relaxed);
             }
         }
+        m_authoringMidiCollector.reset(sampleRate);
+        m_authoringMidiCollector.ensureStorageAllocated(2048);
+        m_authoringRecorder.prepare(sampleRate, getTotalNumOutputChannels());
 
         juce::ignoreUnused(samplesPerBlock);
         m_fileIo.enable();
@@ -253,39 +273,96 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("bpm", 1), "BPM", juce::NormalisableRange<float>(40, 250, 0.1, 1, false), 120,
+            juce::ParameterID("bpm", 1), juce::String::fromUTF8("BPM"),
+            juce::NormalisableRange<float>(40, 250, 0.1, 1, false), 120,
             juce::AudioParameterFloatAttributes{}.withLabel("BPM").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " BPM"; })));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID("dropBars", 1), "Drop Bars",
-            juce::StringArray{"Drop none", "Play 1 Drop 1", "Play 3 Drop 1", "Play 2 Drop 2", "Play 1 Drop 3"}, 0));
+            juce::ParameterID("dropBars", 1), juce::String::fromUTF8("Drop Bars"),
+            juce::StringArray{juce::String::fromUTF8("Drop none"), juce::String::fromUTF8("Play 1 Drop 1"),
+                              juce::String::fromUTF8("Play 3 Drop 1"), juce::String::fromUTF8("Play 2 Drop 2"),
+                              juce::String::fromUTF8("Play 1 Drop 3")},
+            0));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("metroVolume", 1), "Metro Volume", juce::NormalisableRange<float>(-60, 0, 0.1, 1, false),
-            -6,
+            juce::ParameterID("metroVolume", 1), juce::String::fromUTF8("Metro Volume"),
+            juce::NormalisableRange<float>(-60, 0, 0.1, 1, false), -6,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("inputVolume", 1), "Input Volume", juce::NormalisableRange<float>(-60, 12, 0.1, 1, false),
-            0,
+            juce::ParameterID("inputVolume", 1), juce::String::fromUTF8("Input Volume"),
+            juce::NormalisableRange<float>(-60, 12, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("subVolume", 1), "Sub Volume", juce::NormalisableRange<float>(-60, 0, 0.1, 1, false), -15,
+            juce::ParameterID("subVolume", 1), juce::String::fromUTF8("Sub Volume"),
+            juce::NormalisableRange<float>(-60, 0, 0.1, 1, false), -15,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("onOff", 1), "Start", 0));
-        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("hostSync", 1), "Host Sync", 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("onOff", 1),
+                                                                    juce::String::fromUTF8("Start"), 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("hostSync", 1),
+                                                                    juce::String::fromUTF8("Host Sync"), 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("analysisMode", 1),
+                                                                    juce::String::fromUTF8("Analysis"), 0));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
-            juce::ParameterID("preset", 1), "Preset",
-            juce::StringArray{"3/4",           "3/4 8th",   "3/4 16th",       "3/4 shuffle",    "3/4 triplet",
-                              "4/4",           "4/4 8th",   "4/4 16th",       "4/4 shuffle",    "4/4 triplet",
-                              "4/4 swing",     "5/4 (3+2)", "5/4 8th (3+2)",  "5/4 (2+3)",      "5/4 8th (2+3)",
-                              "6/8 in-2",      "6/8 in-6",  "7/8 (2+2+3)",    "7/8 (2+3+2)",    "7/8 (3+2+2)",
-                              "9/8 in-3",      "9/8 in-9",  "11/8 (3+3+3+2)", "11/8 (3+3+2+3)", "13/8 (3+3+3+2+2)",
-                              "13/8 (3+4+3+3)"},
+            juce::ParameterID("analysisGrid", 1), juce::String::fromUTF8("Analysis Grid"),
+            juce::StringArray{juce::String::fromUTF8("Quarter"), juce::String::fromUTF8("8th"),
+                              juce::String::fromUTF8("Triplet"), juce::String::fromUTF8("Shuffle"),
+                              juce::String::fromUTF8("16th")},
+            0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID("analysisBars", 1), juce::String::fromUTF8("Analysis Bars"),
+            juce::StringArray{juce::String::fromUTF8("Open end"), juce::String::fromUTF8("4 Bars"),
+                              juce::String::fromUTF8("8 Bars"), juce::String::fromUTF8("12 Bars"),
+                              juce::String::fromUTF8("16 Bars"), juce::String::fromUTF8("24 Bars"),
+                              juce::String::fromUTF8("32 Bars"), juce::String::fromUTF8("64 Bars")},
+            0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID("preset", 1), juce::String::fromUTF8("Preset"),
+            juce::StringArray{juce::String::fromUTF8("3/4"),
+                              juce::String::fromUTF8("3/4 8th"),
+                              juce::String::fromUTF8("3/4 16th"),
+                              juce::String::fromUTF8("3/4 shuffle"),
+                              juce::String::fromUTF8("3/4 triplet"),
+                              juce::String::fromUTF8("4/4"),
+                              juce::String::fromUTF8("4/4 8th"),
+                              juce::String::fromUTF8("4/4 16th"),
+                              juce::String::fromUTF8("4/4 shuffle"),
+                              juce::String::fromUTF8("4/4 triplet"),
+                              juce::String::fromUTF8("4/4 swing"),
+                              juce::String::fromUTF8("5/4 (3+2)"),
+                              juce::String::fromUTF8("5/4 8th (3+2)"),
+                              juce::String::fromUTF8("5/4 (2+3)"),
+                              juce::String::fromUTF8("5/4 8th (2+3)"),
+                              juce::String::fromUTF8("6/8 in-2"),
+                              juce::String::fromUTF8("6/8 in-6"),
+                              juce::String::fromUTF8("7/8 (2+2+3)"),
+                              juce::String::fromUTF8("7/8 (2+3+2)"),
+                              juce::String::fromUTF8("7/8 (3+2+2)"),
+                              juce::String::fromUTF8("9/8 in-3"),
+                              juce::String::fromUTF8("9/8 in-9"),
+                              juce::String::fromUTF8("11/8 (3+3+3+2)"),
+                              juce::String::fromUTF8("11/8 (3+3+2+3)"),
+                              juce::String::fromUTF8("13/8 (3+3+3+2+2)"),
+                              juce::String::fromUTF8("13/8 (3+4+3+3)")},
             6));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID("voicing", 1), juce::String::fromUTF8("Voicing"),
+            juce::StringArray{juce::String::fromUTF8("Click"), juce::String::fromUTF8("Kick"),
+                              juce::String::fromUTF8("Kick + HH"), juce::String::fromUTF8("HH only"),
+                              juce::String::fromUTF8("Kick Snare HH"), juce::String::fromUTF8("Timbal"),
+                              juce::String::fromUTF8("Tom"), juce::String::fromUTF8("Wood"),
+                              juce::String::fromUTF8("Sticks"), juce::String::fromUTF8("Shaker offbeat"),
+                              juce::String::fromUTF8("Kick 1, HH")},
+            0));
+        params.push_back(std::make_unique<juce::AudioParameterChoice>(
+            juce::ParameterID("drumKit", 1), juce::String::fromUTF8("Drum Kit"),
+            juce::StringArray{juce::String::fromUTF8("808"), juce::String::fromUTF8("Reggae"),
+                              juce::String::fromUTF8("Pocket")},
+            0));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("swingRatio", 1), "Swing", juce::NormalisableRange<float>(1.0, 2.0, 0.01, 1, false), 1.5,
+            juce::ParameterID("swingRatio", 1), juce::String::fromUTF8("Swing"),
+            juce::NormalisableRange<float>(1.0, 2.0, 0.01, 1, false), 1.5,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 2) + " "; })));
 
@@ -344,11 +421,41 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                  p.pluginRunner->setHostSync(static_cast<bool>(v));
                  p.m_fileIo.updateParameter(PatchParameters::Id::hostSync, v);
              }},
+            {"analysisMode",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setAnalysisMode(static_cast<bool>(v));
+                 p.m_fileIo.updateParameter(PatchParameters::Id::analysisMode, v);
+             }},
+            {"analysisGrid",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setAnalysisGrid(static_cast<int>(v));
+                 p.m_fileIo.updateParameter(PatchParameters::Id::analysisGrid, v);
+             }},
+            {"analysisBars",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setAnalysisBars(static_cast<size_t>(v));
+                 p.m_fileIo.updateParameter(PatchParameters::Id::analysisBars, v);
+             }},
             {"preset",
              [](AudioPluginAudioProcessor& p, const float v)
              {
                  p.pluginRunner->setPreset(static_cast<int>(v));
                  p.m_fileIo.updateParameter(PatchParameters::Id::preset, v);
+             }},
+            {"voicing",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setVoicing(static_cast<int>(v));
+                 p.m_fileIo.updateParameter(PatchParameters::Id::voicing, v);
+             }},
+            {"drumKit",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setDrumKit(static_cast<int>(v));
+                 p.m_fileIo.updateParameter(PatchParameters::Id::drumKit, v);
              }},
             {"swingRatio",
              [](AudioPluginAudioProcessor& p, const float v)
@@ -388,56 +495,91 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("bpm"))
         {
             const auto& range = m_parameters.getParameterRange("bpm");
-            float normalized = range.convertTo0to1(params.bpm);
+            float normalized = range.convertTo0to1(static_cast<float>(params.bpm));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("dropBars"))
         {
             const auto& range = m_parameters.getParameterRange("dropBars");
-            float normalized = range.convertTo0to1(params.dropBars);
+            float normalized = range.convertTo0to1(static_cast<float>(params.dropBars));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("metroVolume"))
         {
             const auto& range = m_parameters.getParameterRange("metroVolume");
-            float normalized = range.convertTo0to1(params.metroVolume);
+            float normalized = range.convertTo0to1(static_cast<float>(params.metroVolume));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("inputVolume"))
         {
             const auto& range = m_parameters.getParameterRange("inputVolume");
-            float normalized = range.convertTo0to1(params.inputVolume);
+            float normalized = range.convertTo0to1(static_cast<float>(params.inputVolume));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("subVolume"))
         {
             const auto& range = m_parameters.getParameterRange("subVolume");
-            float normalized = range.convertTo0to1(params.subVolume);
+            float normalized = range.convertTo0to1(static_cast<float>(params.subVolume));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("onOff"))
         {
             const auto& range = m_parameters.getParameterRange("onOff");
-            float normalized = range.convertTo0to1(params.onOff);
+            float normalized = range.convertTo0to1(static_cast<float>(params.onOff));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("hostSync"))
         {
             const auto& range = m_parameters.getParameterRange("hostSync");
-            float normalized = range.convertTo0to1(params.hostSync);
+            float normalized = range.convertTo0to1(static_cast<float>(params.hostSync));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("analysisMode"))
+        {
+            const auto& range = m_parameters.getParameterRange("analysisMode");
+            float normalized = range.convertTo0to1(static_cast<float>(params.analysisMode));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("analysisGrid"))
+        {
+            const auto& range = m_parameters.getParameterRange("analysisGrid");
+            float normalized = range.convertTo0to1(static_cast<float>(params.analysisGrid));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("analysisBars"))
+        {
+            const auto& range = m_parameters.getParameterRange("analysisBars");
+            float normalized = range.convertTo0to1(static_cast<float>(params.analysisBars));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("preset"))
         {
             const auto& range = m_parameters.getParameterRange("preset");
-            float normalized = range.convertTo0to1(params.preset);
+            float normalized = range.convertTo0to1(static_cast<float>(params.preset));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("voicing"))
+        {
+            const auto& range = m_parameters.getParameterRange("voicing");
+            float normalized = range.convertTo0to1(static_cast<float>(params.voicing));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("drumKit"))
+        {
+            const auto& range = m_parameters.getParameterRange("drumKit");
+            float normalized = range.convertTo0to1(static_cast<float>(params.drumKit));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("swingRatio"))
         {
             const auto& range = m_parameters.getParameterRange("swingRatio");
-            float normalized = range.convertTo0to1(params.swingRatio);
+            float normalized = range.convertTo0to1(static_cast<float>(params.swingRatio));
             p->setValueNotifyingHost(normalized);
+        }
+
+        if (pluginRunner != nullptr && !params.script.empty())
+        {
+            pluginRunner->setScript(params.script);
         }
     }
 
@@ -460,13 +602,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -503,12 +645,219 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     }
 
 
+    [[nodiscard]] juce::String getScriptText() const
+    {
+        return juce::String(m_fileIo.currentScript());
+    }
+
+    bool applyScriptText(const juce::String& text)
+    {
+        if (pluginRunner == nullptr)
+        {
+            return false;
+        }
+        const bool ok = pluginRunner->setScript(text.toStdString());
+        if (ok)
+        {
+            m_fileIo.updateScript(text.toStdString());
+        }
+        return ok;
+    }
+
+    [[nodiscard]] std::vector<juce::String> listScriptNames() const
+    {
+        std::vector<juce::String> result;
+        for (const auto& n : m_fileIo.listScriptNames())
+        {
+            result.push_back(juce::String(n));
+        }
+        return result;
+    }
+
+    [[nodiscard]] juce::String getCurrentScriptName() const
+    {
+        return juce::String(m_fileIo.currentScriptName());
+    }
+
+    [[nodiscard]] std::vector<juce::String> getLibraryScriptNames() const
+    {
+        std::vector<juce::String> result;
+        for (const auto& n : FileIo::listLibraryScriptNames())
+        {
+            result.push_back(juce::String(n));
+        }
+        return result;
+    }
+
+    [[nodiscard]] juce::String getLibraryScriptText(const juce::String& name) const
+    {
+        const auto lookup = FileIo::resolveLibraryScript(name.toStdString());
+        return lookup.source ? juce::String(*lookup.source) : "-- not found: " + name;
+    }
+
+    bool requestLoadScript(const juce::String& name)
+    {
+        if (!m_fileIo.loadScriptNamed(name.toStdString()))
+        {
+            return false;
+        }
+        return applyScriptText(juce::String(m_fileIo.currentScript()));
+    }
+
+    bool saveCurrentScriptAs(const juce::String& name)
+    {
+        return m_fileIo.saveScriptNamed(name.toStdString());
+    }
+
+    bool deleteScriptNamed(const juce::String& name)
+    {
+        return m_fileIo.deleteScriptNamed(name.toStdString());
+    }
+
+    bool renameScript(const juce::String& oldName, const juce::String& newName)
+    {
+        return m_fileIo.renameScriptNamed(oldName.toStdString(), newName.toStdString());
+    }
+
+    bool saveUserLibraryScript(const juce::String& name, const juce::String& content)
+    {
+        return FileIo::saveUserLibraryScript(name.toStdString(), content.toStdString());
+    }
+
+    // Raw JSON of a saved named patch, for the Authoring HTTP API's GET /patches/{name}.
+    [[nodiscard]] std::optional<juce::String> getPatchJson(const juce::String& name) const
+    {
+        const auto json = m_fileIo.readPatchJson(name.toStdString());
+        return json ? std::optional<juce::String>(juce::String(*json)) : std::nullopt;
+    }
+
+    // Loads and applies a named patch directly, no "save unsaved changes first?" prompt -
+    // requestLoadPatch()'s modal dialog would otherwise block the HTTP request forever.
+    bool applyPatchNamed(const juce::String& name)
+    {
+        if (!m_fileIo.loadPatchNamed(name.toStdString()))
+        {
+            return false;
+        }
+        applyLoadedParametersToHost();
+        return true;
+    }
+
+    // Raw source of an installed library, for the Authoring HTTP API's GET /libraries/{name}
+    // - unlike getLibraryScriptText(), which returns a friendly placeholder comment on a
+    // miss (for the in-app dropdown), this reports a real 404 the HTTP layer can act on.
+    [[nodiscard]] std::optional<juce::String> getLibraryScriptSource(const juce::String& name) const
+    {
+        const auto lookup = FileIo::resolveLibraryScript(name.toStdString());
+        return lookup.source ? std::optional<juce::String>(juce::String(*lookup.source)) : std::nullopt;
+    }
+
+    // Mirrors the old LlmAssistWatcher's applyLibraryAndPull(): saves to Library/User/,
+    // then re-applies the current script so any import "{name}" is genuinely re-resolved
+    // and validated - compiled/error describe that re-apply, not the library file alone.
+    std::pair<bool, juce::String> applyLibraryScript(const juce::String& name, const juce::String& content)
+    {
+        if (!saveUserLibraryScript(name, content))
+        {
+            return {false, "failed to save library script (invalid name or write error)"};
+        }
+        const bool compiled = applyScriptText(getScriptText());
+        return {compiled, compiled ? juce::String{} : juce::String(scriptErrorMessage())};
+    }
+
+    // Cross-thread-safe by design (see juce_MidiMessageCollector.h) - AuthoringHttpServer
+    // calls this straight from its own worker thread, no message-thread hop needed.
+    void injectAuthoringMidi(const juce::MidiMessage& message)
+    {
+        m_authoringMidiCollector.addMessageToQueue(message);
+    }
+
+    // For the Authoring HTTP API's POST /record/start - see AuthoringHttpServer.h's
+    // authoringRecordingsDirectory() for why the target folder is shared, not chosen here.
+    AuthoringRecordStartResult startAuthoringRecording()
+    {
+        const auto file = authoringRecordingsDirectory(JucePlugin_Name)
+                              .getChildFile("rec-" + juce::String(currentProcessId()) + "-" +
+                                            juce::String(juce::Time::currentTimeMillis()) + ".wav");
+        return m_authoringRecorder.start(file);
+    }
+
+    AuthoringRecordStopResult stopAuthoringRecording()
+    {
+        return m_authoringRecorder.stop();
+    }
+
+    // Wires the callback surface AuthoringHttpServer needs to reach the running instance's
+    // script/patch state - same callbacks the old LlmAssistWatcher used, plus context reads.
+    void initAuthoringServer()
+    {
+        m_authoringServer.applyScriptText = [this](const juce::String& text) { return applyScriptText(text); };
+        m_authoringServer.scriptErrorMessage = [this] { return juce::String(scriptErrorMessage()); };
+        m_authoringServer.hasScriptError = [this] { return hasScriptError(); };
+        m_authoringServer.currentScriptText = [this] { return getScriptText(); };
+        m_authoringServer.currentScriptName = [this] { return getCurrentScriptName(); };
+        m_authoringServer.currentPatchName = [this] { return getCurrentPatchName(); };
+        m_authoringServer.libraryScriptNames = [this] { return getLibraryScriptNames(); };
+        m_authoringServer.uiParamSlots = [this]
+        {
+            const auto slots = getLuaUiParamSlots();
+            return std::vector<LuaUiParamSlot>(slots.begin(), slots.end());
+        };
+        m_authoringServer.cpuLoadPercent = [] { return 0.f; };
+        m_authoringServer.wrapperTypeDescription = [this]
+        { return juce::AudioProcessor::getWrapperTypeDescription(wrapperType); };
+        m_authoringServer.patchNames = [this] { return listPatchNames(); };
+        m_authoringServer.patchJson = [this](const juce::String& name) { return getPatchJson(name); };
+        m_authoringServer.savePatchNamed = [this](const juce::String& name) { return saveCurrentPatchAs(name); };
+        m_authoringServer.loadPatchNamed = [this](const juce::String& name) { return applyPatchNamed(name); };
+        m_authoringServer.deletePatchNamed = [this](const juce::String& name) { return deletePatchNamed(name); };
+        m_authoringServer.libraryScriptSource = [this](const juce::String& name)
+        { return getLibraryScriptSource(name); };
+        m_authoringServer.applyLibraryScript = [this](const juce::String& name, const juce::String& content)
+        { return applyLibraryScript(name, content); };
+        m_authoringServer.injectMidi = [this](const juce::MidiMessage& message) { injectAuthoringMidi(message); };
+        m_authoringServer.startRecording = [this] { return startAuthoringRecording(); };
+        m_authoringServer.stopRecording = [this] { return stopAuthoringRecording(); };
+        m_authoringServer.isRecordingActive = [this] { return m_authoringRecorder.isRecording(); };
+        m_authoringServer.recordingElapsedSeconds = [this] { return m_authoringRecorder.elapsedSeconds(); };
+    }
+
+    // Never auto-started from a saved setting - Authoring Mode requires an explicit
+    // toggle every session (see the Editor's Authoring menu), the same "always off on a
+    // fresh instance" guarantee the old LlmAssistWatcher's m_llmAssistActive already had.
+    bool setAuthoringModeEnabled(const bool enabled)
+    {
+        if (enabled)
+        {
+            return m_authoringServer.start(JucePlugin_Name);
+        }
+        m_authoringServer.stop();
+        return false;
+    }
+
+    [[nodiscard]] bool isAuthoringModeEnabled() const noexcept
+    {
+        return m_authoringServer.isRunning();
+    }
+
+    [[nodiscard]] juce::URL authoringDashboardUrl() const
+    {
+        return m_authoringServer.dashboardUrl();
+    }
+
+
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wsign-conversion"
 
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) override
     {
         juce::ScopedNoDenormals noDenormals;
+        // Merges HTTP-injected MIDI (POST /midi) into the real buffer below; gated on
+        // Authoring Mode so a normal shipped instance pays no cost when it's off.
+        if (isAuthoringModeEnabled())
+        {
+            m_authoringMidiCollector.removeNextBlockOfMessages(midiMessages, buffer.getNumSamples());
+        }
 
         if (!midiMessages.isEmpty())
         {
@@ -528,6 +877,8 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 auto transport = pluginRunner->hostTransport();
                 ++transport.updateCount;
                 transport.isPlaying = position->getIsPlaying();
+                transport.isLooping = position->getIsLooping();
+                transport.isRecording = position->getIsRecording();
                 if (const auto bpm = position->getBpm())
                 {
                     transport.bpm = *bpm;
@@ -536,16 +887,28 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 {
                     transport.ppqPosition = *ppq;
                 }
+                if (const auto timeInSeconds = position->getTimeInSeconds())
+                {
+                    transport.timeInSeconds = *timeInSeconds;
+                }
                 if (const auto timeSig = position->getTimeSignature())
                 {
                     transport.beatsPerBar = static_cast<float>(timeSig->numerator);
+                    transport.timeSigDenominator = timeSig->denominator;
                 }
                 pluginRunner->setHostTransport(transport);
             }
         }
-        if ((getTotalNumInputChannels() == 2) && (getTotalNumOutputChannels() == 2))
+        if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
+        }
+        // Feeds POST /record's WAV capture when a recording is in progress; pushBlock()
+        // itself is a no-op otherwise, and this whole call costs nothing when Authoring
+        // Mode is off.
+        if (isAuthoringModeEnabled())
+        {
+            m_authoringRecorder.pushBlock(buffer);
         }
     }
 
@@ -556,6 +919,22 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         return pluginRunner->visualizeWaveData();
     }
+    [[nodiscard]] bool hasScriptError() const noexcept
+    {
+        return pluginRunner && pluginRunner->hasScriptError();
+    }
+    [[nodiscard]] std::string scriptErrorMessage() const
+    {
+        return pluginRunner ? pluginRunner->scriptError() : std::string{};
+    }
+    [[nodiscard]] std::string getScriptSkeleton() const
+    {
+        return pluginRunner ? pluginRunner->scriptSkeleton() : std::string{};
+    }
+    [[nodiscard]] MetronomeScriptEngine::UiParamSlots getLuaUiParamSlots() const
+    {
+        return pluginRunner ? pluginRunner->uiParamSlots() : MetronomeScriptEngine::UiParamSlots{};
+    }
     [[nodiscard]] float getCurrentClickBpm() const noexcept
     {
         return pluginRunner ? pluginRunner->currentClickBpm() : 120.f;
@@ -563,6 +942,10 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     [[nodiscard]] bool isHostSynced() const noexcept
     {
         return pluginRunner && pluginRunner->isHostSynced();
+    }
+    [[nodiscard]] bool scriptSetsBeatsPerBar() const noexcept
+    {
+        return pluginRunner && pluginRunner->scriptSetsBeatsPerBar();
     }
     [[nodiscard]] size_t getWaveDataBeatIndex() const noexcept
     {
@@ -580,6 +963,75 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         return pluginRunner ? pluginRunner->getSpectrogramData() : AbacDsp::SpectrumImageSet{};
     }
+    void pollAnalysisMetronome()
+    {
+        const auto isOn = [this](const char* id)
+        {
+            const auto* v = m_parameters.getRawParameterValue(id);
+            return v != nullptr && v->load() > 0.5f;
+        };
+        const bool analysisOn = isOn("analysisMode");
+        const bool metronomeOn = isOn("onOff");
+        const auto setMetronome = [this](const bool on)
+        {
+            if (auto* p = m_parameters.getParameter("onOff"))
+            {
+                p->setValueNotifyingHost(on ? 1.f : 0.f);
+            }
+        };
+        if (m_analysisStartedMetronome && !metronomeOn)
+        {
+            m_analysisStartedMetronome = false;
+        }
+        if (analysisOn == m_prevAnalysisOn)
+        {
+            return;
+        }
+        m_prevAnalysisOn = analysisOn;
+        if (analysisOn && pluginRunner && !pluginRunner->isHostSynced() && !metronomeOn)
+        {
+            m_analysisStartedMetronome = true;
+            setMetronome(true);
+        }
+        else if (!analysisOn && m_analysisStartedMetronome)
+        {
+            m_analysisStartedMetronome = false;
+            setMetronome(false);
+        }
+    }
+    void pollAnalysisAutoStop()
+    {
+        if (!pluginRunner || !pluginRunner->consumeAnalysisAutoStopped())
+        {
+            return;
+        }
+        if (auto* p = m_parameters.getParameter("analysisMode"))
+        {
+            p->setValueNotifyingHost(0.f);
+        }
+    }
+    [[nodiscard]] juce::String windowTitle() const
+    {
+        return pluginRunner ? "Metronome - " + juce::String::fromUTF8(pluginRunner->displayName().c_str())
+                            : juce::String("Metronome");
+    }
+    [[nodiscard]] std::optional<juce::String> pollAnalysisStatus()
+    {
+        const std::string text = pluginRunner ? pluginRunner->analysisStatusText() : std::string{};
+        if (text == m_lastAnalysisStatus)
+        {
+            return std::nullopt;
+        }
+        m_lastAnalysisStatus = text;
+        return juce::String(text);
+    }
+    void pollScriptReload()
+    {
+        if (pluginRunner)
+        {
+            pluginRunner->reloadScriptIfPending();
+        }
+    }
     [[nodiscard]] bool presetHasSwing(int idx) const noexcept
     {
         return pluginRunner && pluginRunner->isPresetSwing(idx);
@@ -588,6 +1040,21 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         static const std::vector<size_t> empty{};
         return pluginRunner ? pluginRunner->getSubdivisionPositions() : empty;
+    }
+    void pollAnalysisReport()
+    {
+        if (!pluginRunner || !pluginRunner->consumeAnalysisReportReady())
+        {
+            return;
+        }
+        auto dir =
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Metronome Analysis");
+        dir.createDirectory();
+        const auto stem = pluginRunner->analysisFileStem();
+        const auto prefix = stem.empty() ? juce::String("analysis-") : "analysis-" + juce::String(stem) + "-";
+        const auto file = dir.getChildFile(prefix + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S") + ".html");
+        file.replaceWithText(pluginRunner->buildAnalysisReportHtml());
+        juce::URL(file).launchInDefaultBrowser();
     }
 
 
@@ -654,6 +1121,9 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
 
     std::unique_ptr<RateNormalizer> fixedRunner;
     std::unique_ptr<MetronomeImpl<NumSamplesPerBlock>> pluginRunner;
+    std::string m_lastAnalysisStatus;
+    bool m_prevAnalysisOn{false};
+    bool m_analysisStartedMetronome{false};
 
     juce::AudioProcessorValueTreeState m_parameters;
     struct CcSlot
@@ -714,5 +1184,11 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     }
     std::vector<int> m_patchIndex;
     FileIo m_fileIo;
+    AuthoringAudioRecorder m_authoringRecorder;
+    juce::MidiMessageCollector m_authoringMidiCollector;
+    // Declared last so it is destroyed first - its destructor blocks until every
+    // in-flight request finishes, and a handler reaches into this processor meanwhile.
+    AuthoringHttpServer m_authoringServer;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioPluginAudioProcessor)
 };

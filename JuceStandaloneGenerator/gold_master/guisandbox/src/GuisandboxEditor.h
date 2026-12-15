@@ -5,6 +5,8 @@
  * Keep the file readonly
  */
 
+#include <map>
+
 #include "GuisandboxProcessor.h"
 #include "UiElements.h"
 
@@ -72,70 +74,92 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         auto area = getLocalBounds();
         m_menuBar.setBounds(area.removeFromTop(getLookAndFeel().getDefaultMenuBarHeight()));
         m_statusBar.setBounds(area.removeFromBottom(static_cast<int>(Constants::Text::labelHeight)));
+        auto pageSwitchArea = area.removeFromTop(static_cast<int>(Constants::Text::labelHeight));
+        m_pagePerformanceButton.setBounds(pageSwitchArea.removeFromLeft(pageSwitchArea.getWidth() / 2));
+        m_pageSettingsButton.setBounds(pageSwitchArea);
         area = area.reduced(static_cast<int>(Constants::Margins::big));
+        if (m_currentPage == Page::Performance)
+        {
+            // auto generated
+            // const juce::FlexItem::Margin knobMargin = juce::FlexItem::Margin(Constants::Margins::small);
+            const juce::FlexItem::Margin knobMarginSmall = juce::FlexItem::Margin(Constants::Margins::medium);
+            std::vector<juce::Rectangle<int>> areas(1);
+            areas[0] = area.reduced(Constants::Margins::small);
 
-        // auto generated
-        // const juce::FlexItem::Margin knobMargin = juce::FlexItem::Margin(Constants::Margins::small);
-        const juce::FlexItem::Margin knobMarginSmall = juce::FlexItem::Margin(Constants::Margins::medium);
-        std::vector<juce::Rectangle<int>> areas(4);
-        const auto colWidth = area.getWidth() / 13;
-        areas[0] = area.removeFromLeft(colWidth * 1).reduced(Constants::Margins::small);
-        areas[1] = area.removeFromLeft(colWidth * 2).reduced(Constants::Margins::small);
-        areas[2] = area.removeFromLeft(colWidth * 2).reduced(Constants::Margins::small);
-        areas[3] = area.reduced(Constants::Margins::small);
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::row;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(levelGauge).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[0].toFloat());
+            }
+        }
+        else
+        {
+            // auto generated
+            // const juce::FlexItem::Margin knobMargin = juce::FlexItem::Margin(Constants::Margins::small);
+            const juce::FlexItem::Margin knobMarginSmall = juce::FlexItem::Margin(Constants::Margins::medium);
+            std::vector<juce::Rectangle<int>> areas(4);
+            const auto colWidth = area.getWidth() / 13;
+            areas[0] = area.removeFromLeft(colWidth * 1).reduced(Constants::Margins::small);
+            areas[1] = area.removeFromLeft(colWidth * 2).reduced(Constants::Margins::small);
+            areas[2] = area.removeFromLeft(colWidth * 2).reduced(Constants::Margins::small);
+            areas[3] = area.reduced(Constants::Margins::small);
 
-        {
-            juce::FlexBox box;
-            box.flexWrap = juce::FlexBox::Wrap::noWrap;
-            box.flexDirection = juce::FlexBox::Direction::column;
-            box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
-            box.items.add(juce::FlexItem(levelGauge).withHeight(2400).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(cpuGauge).withHeight(2400).withMargin(knobMarginSmall));
-            box.performLayout(areas[0].toFloat());
-        }
-        {
-            juce::FlexBox box;
-            box.flexWrap = juce::FlexBox::Wrap::noWrap;
-            box.flexDirection = juce::FlexBox::Direction::column;
-            box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
-            box.items.add(juce::FlexItem(onOffSwitch)
-                              .withFlex(0)
-                              .withHeight(Constants::Text::labelHeight)
-                              .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
-                              .withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(mixDial).withFlex(1).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(div2Label)
-                              .withFlex(0)
-                              .withHeight(Constants::Text::labelHeight)
-                              .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
-                              .withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(modulationDepthDial).withFlex(1).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(kneeDial).withFlex(1).withMargin(knobMarginSmall));
-            box.performLayout(areas[1].toFloat());
-        }
-        {
-            juce::FlexBox box;
-            box.flexWrap = juce::FlexBox::Wrap::noWrap;
-            box.flexDirection = juce::FlexBox::Direction::column;
-            box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
-            box.items.add(juce::FlexItem(inputDial).withFlex(1).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(div1Label)
-                              .withFlex(0)
-                              .withHeight(Constants::Text::labelHeight)
-                              .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
-                              .withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(densityDial).withFlex(1).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(thresholdDial).withFlex(1).withMargin(knobMarginSmall));
-            box.performLayout(areas[2].toFloat());
-        }
-        {
-            juce::FlexBox box;
-            box.flexWrap = juce::FlexBox::Wrap::noWrap;
-            box.flexDirection = juce::FlexBox::Direction::column;
-            box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
-            box.items.add(juce::FlexItem(spectrogramGauge).withFlex(1).withMargin(knobMarginSmall));
-            box.items.add(juce::FlexItem(signalGauge).withFlex(1).withMargin(knobMarginSmall));
-            box.performLayout(areas[3].toFloat());
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::column;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(levelGauge).withHeight(2400).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(cpuGauge).withHeight(2400).withMargin(knobMarginSmall));
+                box.performLayout(areas[0].toFloat());
+            }
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::column;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(onOffSwitch)
+                                  .withFlex(0)
+                                  .withHeight(Constants::Text::labelHeight)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(mixDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(div2Label)
+                                  .withFlex(0)
+                                  .withHeight(Constants::Text::labelHeight)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(modulationDepthDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(kneeDial).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[1].toFloat());
+            }
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::column;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(inputDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(div1Label)
+                                  .withFlex(0)
+                                  .withHeight(Constants::Text::labelHeight)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(densityDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(thresholdDial).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[2].toFloat());
+            }
+            {
+                juce::FlexBox box;
+                box.flexWrap = juce::FlexBox::Wrap::noWrap;
+                box.flexDirection = juce::FlexBox::Direction::column;
+                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(spectrogramGauge).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(signalGauge).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[3].toFloat());
+            }
         }
     }
 #pragma GCC diagnostic pop
@@ -156,37 +180,102 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         addAndMakeVisible(onOffSwitch);
         onOffSwitchAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
             valueTreeState, "onOff", onOffSwitch);
+        onOffSwitch.setTooltip(juce::String::fromUTF8("Power"));
 
         addAndMakeVisible(inputDial);
         inputDial.reset(valueTreeState, "input");
         inputDial.setLabelText(juce::String::fromUTF8("Input"));
+        inputDial.setTooltip(juce::String::fromUTF8("Input (0 to 50 dB)"));
         addAndMakeVisible(modulationDepthDial);
         modulationDepthDial.reset(valueTreeState, "modulationDepth");
         modulationDepthDial.setLabelText(juce::String::fromUTF8("Depth"));
+        modulationDepthDial.setTooltip(juce::String::fromUTF8("Depth (1 to 50 ms)"));
         addAndMakeVisible(mixDial);
         mixDial.reset(valueTreeState, "mix");
         mixDial.setLabelText(juce::String::fromUTF8("Mix"));
+        mixDial.setTooltip(juce::String::fromUTF8("Mix (-100 to 100)"));
         addAndMakeVisible(densityDial);
         densityDial.reset(valueTreeState, "density");
         densityDial.setLabelText(juce::String::fromUTF8("Density"));
+        densityDial.setTooltip(juce::String::fromUTF8("Density (1 to 12)"));
         addAndMakeVisible(thresholdDial);
         thresholdDial.reset(valueTreeState, "threshold");
         thresholdDial.setLabelText(juce::String::fromUTF8("Threshold"));
+        thresholdDial.setTooltip(juce::String::fromUTF8("Threshold (1 to 12)"));
         addAndMakeVisible(kneeDial);
         kneeDial.reset(valueTreeState, "knee");
         kneeDial.setLabelText(juce::String::fromUTF8("Knee"));
+        kneeDial.setTooltip(juce::String::fromUTF8("Knee (1 to 12 dB)"));
         addAndMakeVisible(div1Label);
         div1Label.setText(juce::String::fromUTF8("-- drop this too ----"), juce::dontSendNotification);
+        div1Label.setTooltip(juce::String::fromUTF8("-- drop this too ----"));
         addAndMakeVisible(div2Label);
         div2Label.setText(juce::String::fromUTF8("DropIt!"), juce::dontSendNotification);
+        div2Label.setTooltip(juce::String::fromUTF8("DropIt!"));
         addAndMakeVisible(cpuGauge);
         cpuGauge.setLabelText(juce::String::fromUTF8("CPU"));
+        cpuGauge.setTooltip(juce::String::fromUTF8("CPU (0 to 100 %)"));
         addAndMakeVisible(levelGauge);
         levelGauge.setLabelText(juce::String::fromUTF8("Level"));
+        levelGauge.setTooltip(juce::String::fromUTF8("Level (0 to 100 %)"));
         addAndMakeVisible(spectrogramGauge);
         spectrogramGauge.setLabelText(juce::String::fromUTF8("Spectrogram"));
+        spectrogramGauge.setTooltip(juce::String::fromUTF8("Spectrogram"));
         addAndMakeVisible(signalGauge);
         signalGauge.setLabelText(juce::String::fromUTF8("Beat"));
+        signalGauge.setTooltip(juce::String::fromUTF8("Beat"));
+
+        addAndMakeVisible(m_pagePerformanceButton);
+        addAndMakeVisible(m_pageSettingsButton);
+        m_pagePerformanceButton.onClick = [this] { switchPage(Page::Performance); };
+        m_pageSettingsButton.onClick = [this] { switchPage(Page::Settings); };
+        switchPage(Page::Performance);
+    }
+
+    enum class Page
+    {
+        Performance,
+        Settings
+    };
+
+    void switchPage(Page page)
+    {
+        m_currentPage = page;
+        m_pagePerformanceButton.setToggleState(page == Page::Performance, juce::dontSendNotification);
+        m_pageSettingsButton.setToggleState(page == Page::Settings, juce::dontSendNotification);
+        if (page == Page::Performance)
+        {
+            onOffSwitch.setVisible(false);
+            inputDial.setVisible(false);
+            modulationDepthDial.setVisible(false);
+            mixDial.setVisible(false);
+            densityDial.setVisible(false);
+            thresholdDial.setVisible(false);
+            kneeDial.setVisible(false);
+            div1Label.setVisible(false);
+            div2Label.setVisible(false);
+            cpuGauge.setVisible(false);
+            levelGauge.setVisible(true);
+            spectrogramGauge.setVisible(false);
+            signalGauge.setVisible(false);
+        }
+        else
+        {
+            onOffSwitch.setVisible(true);
+            inputDial.setVisible(true);
+            modulationDepthDial.setVisible(true);
+            mixDial.setVisible(true);
+            densityDial.setVisible(true);
+            thresholdDial.setVisible(true);
+            kneeDial.setVisible(true);
+            div1Label.setVisible(true);
+            div2Label.setVisible(true);
+            cpuGauge.setVisible(true);
+            levelGauge.setVisible(true);
+            spectrogramGauge.setVisible(true);
+            signalGauge.setVisible(true);
+        }
+        resized();
     }
 
     void parentHierarchyChanged() override
@@ -226,37 +315,94 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     juce::StringArray getMenuBarNames() override
     {
-        return {"Settings"};
+        juce::StringArray names{"Theme"};
+        names.add("Patches");
+
+        names.add("About");
+        return names;
     }
 
-    juce::PopupMenu getMenuForIndex(int menuIndex, const juce::String&) override
+    juce::PopupMenu getMenuForIndex(int /*menuIndex*/, const juce::String& menuName) override
+    {
+        if (menuName == "Theme")
+        {
+            return buildThemeMenu();
+        }
+        if (menuName == "Patches")
+        {
+            return buildPatchesMenu();
+        }
+
+        if (menuName == "About")
+        {
+            return buildAboutMenu();
+        }
+        return {};
+    }
+
+    juce::PopupMenu buildThemeMenu()
+    {
+        juce::PopupMenu colorMenu;
+        for (int i = 0; i < Themes::kHueCount; ++i)
+        {
+            colorMenu.addItem(i + 1, Themes::kHueNames[static_cast<size_t>(i)], true,
+                              i == Themes::hueIndex(m_currentTheme));
+        }
+
+        juce::PopupMenu baseMenu;
+        baseMenu.addItem(kThemeBaseBichromaticId, "Bichromatic", true,
+                         Themes::family(m_currentTheme) == ui::ThemeFamily::Bichromatic);
+        baseMenu.addItem(kThemeBaseTrichromaticId, "Trichromatic", true,
+                         Themes::family(m_currentTheme) == ui::ThemeFamily::Trichromatic);
+
+        juce::PopupMenu modeMenu;
+        modeMenu.addItem(kThemeModeLightId, "Light", true, !Themes::isDark(m_currentTheme));
+        modeMenu.addItem(kThemeModeDarkId, "Dark", true, Themes::isDark(m_currentTheme));
+
+        juce::PopupMenu menu;
+        menu.addSubMenu("Color", colorMenu);
+        menu.addSubMenu("Base", baseMenu);
+        menu.addSubMenu("Mode", modeMenu);
+        return menu;
+    }
+
+    juce::PopupMenu buildAboutMenu()
     {
         juce::PopupMenu menu;
-        if (menuIndex == 0)
-        {
-            juce::PopupMenu themeMenu;
-            for (int i = 0; i < Themes::kHueCount; ++i)
-            {
-                themeMenu.addItem(i + 1, Themes::kHueNames[static_cast<size_t>(i)]);
-            }
-            menu.addSubMenu("Theme", themeMenu);
-
-            juce::PopupMenu modeMenu;
-            modeMenu.addItem(kThemeModeLightId, "Light");
-            modeMenu.addItem(kThemeModeDarkId, "Dark");
-            menu.addSubMenu("Mode", modeMenu);
-
-            juce::PopupMenu baseMenu;
-            baseMenu.addItem(kThemeBaseBichromaticId, "Bichromatic");
-            baseMenu.addItem(kThemeBaseTrichromaticId, "Trichromatic");
-            menu.addSubMenu("Base", baseMenu);
-            menu.addSubMenu("Patches", buildPatchesMenu());
-        }
+        menu.addItem(kAboutShowInfoId, "License Info...");
         return menu;
+    }
+
+    void showAboutDialog()
+    {
+        const juce::String header = juce::String(JucePlugin_Name) + " v" + JucePlugin_VersionString;
+        const juce::String body =
+            juce::String(JucePlugin_Manufacturer) +
+            "\n\n"
+            "Whatever this will become\n\nPart of the AbacDsp project - core DSP library is MIT licensed.\n\nBuilt "
+            "with JUCE, licensed under AGPLv3 (or a commercial JUCE licence).\n\nFull third-party license details: "
+            "THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
+
+        auto* aboutComponent = new AboutWindow();
+        aboutComponent->setAboutText(body);
+
+        juce::DialogWindow::LaunchOptions options;
+        options.content.setOwned(aboutComponent);
+        options.dialogTitle = header;
+        options.dialogBackgroundColour = juce::Colour(GuiConstants::instance().colors.background);
+        options.escapeKeyTriggersCloseButton = true;
+        options.useNativeTitleBar = true;
+        options.resizable = true;
+        options.launchAsync();
     }
 
     void menuItemSelected(int menuItemID, int /*topLevelMenuIndex*/) override
     {
+        if (menuItemID == kAboutShowInfoId)
+        {
+            showAboutDialog();
+            return;
+        }
         if (menuItemID >= 1 && menuItemID <= Themes::kHueCount)
         {
             applyTheme(Themes::withHue(m_currentTheme, menuItemID - 1));
@@ -295,29 +441,128 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         repaint();
     }
 
+    // AlertWindow::addTextEditor() copies ComboBox::outlineColourId onto the editor
+    // (transparent in this LookAndFeel), leaving it invisible until it gains focus;
+    // restore a visible outline and hand it keyboard focus so typing works immediately.
+    void focusNameEditor(juce::AlertWindow& dialog)
+    {
+        if (auto* editor = dialog.getTextEditor("name"))
+        {
+            editor->setColour(juce::TextEditor::outlineColourId,
+                              juce::Colour(GuiConstants::instance().colors.statusOutline));
+            editor->selectAll();
+            editor->grabKeyboardFocus();
+        }
+    }
+
+    // Joins a folder ("" means root) and a leaf name into the "folder/leaf" form
+    // FileIo/LoopStorageService use on disk.
+    [[nodiscard]] static juce::String combineFolderAndName(const juce::String& folder, const juce::String& name)
+    {
+        return folder.isEmpty() ? name : folder + "/" + name;
+    }
+
+    // Splits "folder/sub/leaf" back into {"folder/sub", "leaf"} to prefill a rename
+    // dialog's two fields; folder is empty for a root-level name.
+    [[nodiscard]] static std::pair<juce::String, juce::String> splitFolderAndName(const juce::String& fullName)
+    {
+        const int slashIndex = fullName.lastIndexOfChar('/');
+        if (slashIndex < 0)
+        {
+            return {juce::String(), fullName};
+        }
+        return {fullName.substring(0, slashIndex), fullName.substring(slashIndex + 1)};
+    }
+
+    // The unique, sorted set of folder prefixes already used by an existing name list
+    // (each entry "folder/leaf" or a root-level "leaf"), for a Save/Rename dialog's
+    // folder dropdown.
+    [[nodiscard]] static juce::StringArray collectFolderNames(const std::vector<juce::String>& names)
+    {
+        juce::StringArray folders;
+        for (const auto& fullName : names)
+        {
+            const int slashIndex = fullName.lastIndexOfChar('/');
+            if (slashIndex >= 0)
+            {
+                folders.addIfNotAlreadyThere(fullName.substring(0, slashIndex));
+            }
+        }
+        folders.sort(false);
+        return folders;
+    }
+
+    // Adds an editable folder dropdown to a Save/Rename dialog: existing folders to
+    // pick from, or type a new one in the same box. currentValue empty means root.
+    static void addFolderComboBox(juce::AlertWindow& dialog, const std::vector<juce::String>& existingNames,
+                                  const juce::String& currentValue)
+    {
+        juce::StringArray items{"(none)"};
+        items.addArray(collectFolderNames(existingNames));
+        dialog.addComboBox("folder", items, "Folder:");
+        if (auto* combo = dialog.getComboBoxComponent("folder"))
+        {
+            combo->setEditableText(true);
+            combo->setText(currentValue.isEmpty() ? "(none)" : currentValue, juce::dontSendNotification);
+        }
+    }
+
+    // Reads back addFolderComboBox()'s current value (picked or freely typed),
+    // mapping the "(none)" placeholder back to root/empty.
+    [[nodiscard]] static juce::String readFolderComboBox(const juce::AlertWindow& dialog)
+    {
+        if (auto* combo = dialog.getComboBoxComponent("folder"))
+        {
+            const auto text = combo->getText().trim();
+            return text == "(none)" ? juce::String() : text;
+        }
+        return {};
+    }
+
+    // A "/" in a name (e.g. "chorus/classic tri chorus") groups it under a folder
+    // submenu; root-level entries stay directly in the returned menu. Shared by the
+    // patches and (when present) loops menus.
+    juce::PopupMenu buildGroupedMenu(const std::vector<juce::String>& names, int idBase,
+                                     const juce::String& tickedName = {})
+    {
+        juce::PopupMenu rootMenu;
+        std::map<juce::String, juce::PopupMenu> folderMenus;
+        for (size_t i = 0; i < names.size(); ++i)
+        {
+            const auto& fullName = names[i];
+            const int itemId = idBase + static_cast<int>(i);
+            const int slashIndex = fullName.lastIndexOfChar('/');
+            if (slashIndex < 0)
+            {
+                rootMenu.addItem(itemId, fullName, true, fullName == tickedName);
+            }
+            else
+            {
+                const auto folder = fullName.substring(0, slashIndex);
+                const auto leaf = fullName.substring(slashIndex + 1);
+                folderMenus[folder].addItem(itemId, leaf, true, fullName == tickedName);
+            }
+        }
+        for (auto& [folder, menu] : folderMenus)
+        {
+            rootMenu.addSubMenu(folder, menu);
+        }
+        return rootMenu;
+    }
+
+    juce::PopupMenu buildGroupedPatchMenu(int idBase, const juce::String& tickedName = {})
+    {
+        return buildGroupedMenu(m_patchMenuNames, idBase, tickedName);
+    }
+
     juce::PopupMenu buildPatchesMenu()
     {
         m_patchMenuNames = processorRef.listPatchNames();
         const auto currentName = processorRef.getCurrentPatchName();
 
-        juce::PopupMenu loadMenu;
-        for (size_t i = 0; i < m_patchMenuNames.size(); ++i)
-        {
-            loadMenu.addItem(kPatchLoadIdBase + static_cast<int>(i), m_patchMenuNames[i], true,
-                             m_patchMenuNames[i] == currentName);
-        }
-
-        juce::PopupMenu deleteMenu;
-        for (size_t i = 0; i < m_patchMenuNames.size(); ++i)
-        {
-            deleteMenu.addItem(kPatchDeleteIdBase + static_cast<int>(i), m_patchMenuNames[i]);
-        }
-
-        juce::PopupMenu renameMenu;
-        for (size_t i = 0; i < m_patchMenuNames.size(); ++i)
-        {
-            renameMenu.addItem(kPatchRenameIdBase + static_cast<int>(i), m_patchMenuNames[i]);
-        }
+        auto loadMenu = buildGroupedPatchMenu(kPatchLoadIdBase, currentName);
+        auto deleteMenu = buildGroupedPatchMenu(kPatchDeleteIdBase);
+        auto renameMenu = buildGroupedPatchMenu(kPatchRenameIdBase);
 
         juce::PopupMenu patches;
         patches.addSubMenu("Load", loadMenu, !m_patchMenuNames.empty());
@@ -377,25 +622,29 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     void promptSaveAs()
     {
-        m_patchNameDialog = std::make_unique<juce::AlertWindow>(
-            "Save Patch", "Enter a name for this patch:", juce::MessageBoxIconType::NoIcon);
-        m_patchNameDialog->addTextEditor("name", processorRef.getCurrentPatchName());
+        const auto [folder, name] = splitFolderAndName(processorRef.getCurrentPatchName());
+        m_patchNameDialog =
+            std::make_unique<juce::AlertWindow>("Save Patch", juce::String(), juce::MessageBoxIconType::NoIcon);
+        addFolderComboBox(*m_patchNameDialog, m_patchMenuNames, folder);
+        m_patchNameDialog->addTextEditor("name", name, "Name:");
         m_patchNameDialog->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
         m_patchNameDialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
         m_patchNameDialog->enterModalState(true,
                                            juce::ModalCallbackFunction::create(
                                                [this](int result)
                                                {
-                                                   const auto name =
+                                                   const auto folderText = readFolderComboBox(*m_patchNameDialog);
+                                                   const auto nameText =
                                                        m_patchNameDialog->getTextEditorContents("name").trim();
                                                    m_patchNameDialog.reset();
-                                                   if (result != 1 || name.isEmpty())
+                                                   if (result != 1 || nameText.isEmpty())
                                                    {
                                                        return;
                                                    }
-                                                   if (processorRef.saveCurrentPatchAs(name))
+                                                   const auto fullName = combineFolderAndName(folderText, nameText);
+                                                   if (processorRef.saveCurrentPatchAs(fullName))
                                                    {
-                                                       m_statusBar.showMessage("Saved '" + name + "'");
+                                                       m_statusBar.showMessage("Saved '" + fullName + "'");
                                                    }
                                                    else
                                                    {
@@ -403,23 +652,32 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                                                    }
                                                }),
                                            false);
+        focusNameEditor(*m_patchNameDialog);
     }
 
     void promptRename(const juce::String& oldName)
     {
-        m_patchNameDialog = std::make_unique<juce::AlertWindow>(
-            "Rename Patch", "Enter a new name for \"" + oldName + "\":", juce::MessageBoxIconType::NoIcon);
-        m_patchNameDialog->addTextEditor("name", oldName);
+        const auto [folder, name] = splitFolderAndName(oldName);
+        m_patchNameDialog = std::make_unique<juce::AlertWindow>("Rename Patch \"" + oldName + "\"", juce::String(),
+                                                                juce::MessageBoxIconType::NoIcon);
+        addFolderComboBox(*m_patchNameDialog, m_patchMenuNames, folder);
+        m_patchNameDialog->addTextEditor("name", name, "Name:");
         m_patchNameDialog->addButton("Rename", 1, juce::KeyPress(juce::KeyPress::returnKey));
         m_patchNameDialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
         m_patchNameDialog->enterModalState(true,
                                            juce::ModalCallbackFunction::create(
                                                [this, oldName](int result)
                                                {
-                                                   const auto newName =
+                                                   const auto folderText = readFolderComboBox(*m_patchNameDialog);
+                                                   const auto nameText =
                                                        m_patchNameDialog->getTextEditorContents("name").trim();
                                                    m_patchNameDialog.reset();
-                                                   if (result != 1 || newName.isEmpty() || newName == oldName)
+                                                   if (result != 1 || nameText.isEmpty())
+                                                   {
+                                                       return;
+                                                   }
+                                                   const auto newName = combineFolderAndName(folderText, nameText);
+                                                   if (newName == oldName)
                                                    {
                                                        return;
                                                    }
@@ -433,31 +691,32 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                                                    }
                                                }),
                                            false);
+        focusNameEditor(*m_patchNameDialog);
     }
 
     void confirmAndDeletePatch(const juce::String& name)
     {
-        juce::NativeMessageBox::showAsync(juce::MessageBoxOptions()
-                                              .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                              .withTitle("Delete Patch")
-                                              .withMessage("Delete patch \"" + name + "\"?")
-                                              .withButton("Yes")
-                                              .withButton("No"),
-                                          [this, name](int result)
-                                          {
-                                              if (result != 0)
-                                              {
-                                                  return;
-                                              }
-                                              if (processorRef.deletePatchNamed(name))
-                                              {
-                                                  m_statusBar.showMessage("Deleted '" + name + "'");
-                                              }
-                                              else
-                                              {
-                                                  m_statusBar.showMessage("Delete failed");
-                                              }
-                                          });
+        juce::NativeMessageBox::showForOptionsAsync(juce::MessageBoxOptions()
+                                                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                        .withTitle("Delete Patch")
+                                                        .withMessage("Delete patch \"" + name + "\"?")
+                                                        .withButton("Yes", 0)
+                                                        .withButton("No", 1),
+                                                    [this, name](int result)
+                                                    {
+                                                        if (result != 0)
+                                                        {
+                                                            return;
+                                                        }
+                                                        if (processorRef.deletePatchNamed(name))
+                                                        {
+                                                            m_statusBar.showMessage("Deleted '" + name + "'");
+                                                        }
+                                                        else
+                                                        {
+                                                            m_statusBar.showMessage("Delete failed");
+                                                        }
+                                                    });
     }
 
 
@@ -468,13 +727,18 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     juce::Colour backgroundApp;
     juce::MenuBarComponent m_menuBar;
     StatusBar m_statusBar;
+    juce::TooltipWindow m_tooltipWindow{this};
     juce::Component* m_topLevel{nullptr};
     bool m_boundsRestored{false};
     GuiConstants::Theme m_currentTheme{AppSettings::loadTheme()};
+    Page m_currentPage{Page::Performance};
+    juce::TextButton m_pagePerformanceButton{"Performance"};
+    juce::TextButton m_pageSettingsButton{"Settings"};
     static constexpr int kThemeModeLightId = 9000;
     static constexpr int kThemeModeDarkId = 9001;
     static constexpr int kThemeBaseBichromaticId = 9002;
     static constexpr int kThemeBaseTrichromaticId = 9003;
+    static constexpr int kAboutShowInfoId = 14000;
     static constexpr int kPatchSaveId = 1000;
     static constexpr int kPatchSaveAsId = 1001;
     static constexpr int kPatchLoadIdBase = 2000;

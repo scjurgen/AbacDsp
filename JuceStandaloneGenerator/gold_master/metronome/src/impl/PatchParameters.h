@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 using json = nlohmann::json;
@@ -12,15 +13,21 @@ struct PatchParameters
 {
     enum class Id : int
     {
-        bpm        , // dial
-        dropBars   , // drop
-        metroVolume, // dial
-        inputVolume, // dial
-        subVolume  , // dial
-        onOff      , // switch
-        hostSync   , // switch
-        preset     , // drop
-        swingRatio  // dial
+        bpm         , // dial
+        dropBars    , // drop
+        metroVolume , // dial
+        inputVolume , // dial
+        subVolume   , // dial
+        onOff       , // switch
+        hostSync    , // switch
+        analysisMode, // switch
+        analysisGrid, // drop
+        analysisBars, // drop
+        preset      , // drop
+        voicing     , // drop
+        drumKit     , // drop
+        swingRatio  , // dial
+        script       // script
     };
 float bpm{120.0f};
 size_t dropBars{0};
@@ -29,8 +36,14 @@ float inputVolume{0.0f};
 float subVolume{-15.0f};
 bool onOff{false};
 bool hostSync{false};
+bool analysisMode{false};
+size_t analysisGrid{0};
+size_t analysisBars{0};
 size_t preset{6};
+size_t voicing{0};
+size_t drumKit{0};
 float swingRatio{1.5f};
+std::string script{};
 
 
     static constexpr auto paramNames = std::to_array<std::string_view>({
@@ -41,7 +54,12 @@ float swingRatio{1.5f};
 "subVolume",
 "onOff",
 "hostSync",
+"analysisMode",
+"analysisGrid",
+"analysisBars",
 "preset",
+"voicing",
+"drumKit",
 "swingRatio"
     });
 //        "onOff", "patch", "input", "modulationDepth", "mix", "density", "threshold", "knee"});
@@ -68,8 +86,14 @@ float swingRatio{1.5f};
         else if constexpr (ParamId == Id::subVolume) return subVolume;
         else if constexpr (ParamId == Id::onOff) return onOff;
         else if constexpr (ParamId == Id::hostSync) return hostSync;
+        else if constexpr (ParamId == Id::analysisMode) return analysisMode;
+        else if constexpr (ParamId == Id::analysisGrid) return analysisGrid;
+        else if constexpr (ParamId == Id::analysisBars) return analysisBars;
         else if constexpr (ParamId == Id::preset) return preset;
+        else if constexpr (ParamId == Id::voicing) return voicing;
+        else if constexpr (ParamId == Id::drumKit) return drumKit;
         else if constexpr (ParamId == Id::swingRatio) return swingRatio;
+        else if constexpr (ParamId == Id::script) return script;
 
     }
 
@@ -96,15 +120,29 @@ break;
 break;
  case Id::hostSync: if (!isEqual(get<Id::hostSync>(), value)) {get<Id::hostSync>() = static_cast<bool>(value) ;m_modified = true;}
 break;
+ case Id::analysisMode: if (!isEqual(get<Id::analysisMode>(), value)) {get<Id::analysisMode>() = static_cast<bool>(value) ;m_modified = true;}
+break;
+ case Id::analysisGrid: if (!isEqual(get<Id::analysisGrid>(), value)) {get<Id::analysisGrid>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+ case Id::analysisBars: if (!isEqual(get<Id::analysisBars>(), value)) {get<Id::analysisBars>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
  case Id::preset: if (!isEqual(get<Id::preset>(), value)) {get<Id::preset>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+ case Id::voicing: if (!isEqual(get<Id::voicing>(), value)) {get<Id::voicing>() = static_cast<size_t>(value) ;m_modified = true;}
+break;
+ case Id::drumKit: if (!isEqual(get<Id::drumKit>(), value)) {get<Id::drumKit>() = static_cast<size_t>(value) ;m_modified = true;}
 break;
  case Id::swingRatio: if (!isEqual(get<Id::swingRatio>(), value)) {get<Id::swingRatio>() = value;m_modified = true;}
 break;
+ case Id::script: break;
 
             default:
                 break;
         }
     }
+
+void updateScript(const std::string& value) { if (script != value) { script = value; m_modified = true; } }
+
 
     [[nodiscard]] bool isModified() const
     {
@@ -131,20 +169,26 @@ private:
     }
     static bool isEqual(const bool a, const float b)
     {
-        return a == (static_cast<int>(round(b)))?false:true;
+        return a == static_cast<int>(round(b));
     }
     bool m_modified = false;
 };
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     PatchParameters,
-        bpm        , // dial
-        dropBars   , // drop
-        metroVolume, // dial
-        inputVolume, // dial
-        subVolume  , // dial
-        onOff      , // switch
-        hostSync   , // switch
-        preset     , // drop
-        swingRatio  // dial
+        bpm         , // dial
+        dropBars    , // drop
+        metroVolume , // dial
+        inputVolume , // dial
+        subVolume   , // dial
+        onOff       , // switch
+        hostSync    , // switch
+        analysisMode, // switch
+        analysisGrid, // drop
+        analysisBars, // drop
+        preset      , // drop
+        voicing     , // drop
+        drumKit     , // drop
+        swingRatio  , // dial
+        script       // script
 )

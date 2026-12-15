@@ -918,7 +918,7 @@ def create_parameter_layout(blueprint: Blueprint) -> str:
                     ) + '}'
                 ln = f"""std::make_unique<juce::AudioParameterChoice>(juce::ParameterID("{param_id}",1), juce::String::fromUTF8("{item["display"]}"), {menu_list}, {param_default})"""
                 result += f"params.push_back({ln});\n"
-            case 'gauge' | 'label':
+            case 'gauge' | 'label' | 'divider':
                 pass
     return result
 

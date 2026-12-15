@@ -832,27 +832,27 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     void confirmAndDeletePatch(const juce::String& name)
     {
-        juce::NativeMessageBox::showAsync(juce::MessageBoxOptions()
-                                              .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                              .withTitle("Delete Patch")
-                                              .withMessage("Delete patch \"" + name + "\"?")
-                                              .withButton("Yes")
-                                              .withButton("No"),
-                                          [this, name](int result)
-                                          {
-                                              if (result != 0)
-                                              {
-                                                  return;
-                                              }
-                                              if (processorRef.deletePatchNamed(name))
-                                              {
-                                                  m_statusBar.showMessage("Deleted '" + name + "'");
-                                              }
-                                              else
-                                              {
-                                                  m_statusBar.showMessage("Delete failed");
-                                              }
-                                          });
+        juce::NativeMessageBox::showForOptionsAsync(juce::MessageBoxOptions()
+                                                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                        .withTitle("Delete Patch")
+                                                        .withMessage("Delete patch \"" + name + "\"?")
+                                                        .withButton("Yes", 0)
+                                                        .withButton("No", 1),
+                                                    [this, name](int result)
+                                                    {
+                                                        if (result != 0)
+                                                        {
+                                                            return;
+                                                        }
+                                                        if (processorRef.deletePatchNamed(name))
+                                                        {
+                                                            m_statusBar.showMessage("Deleted '" + name + "'");
+                                                        }
+                                                        else
+                                                        {
+                                                            m_statusBar.showMessage("Delete failed");
+                                                        }
+                                                    });
     }
 
 
@@ -1093,27 +1093,27 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     void confirmAndDeleteScript(const juce::String& name)
     {
-        juce::NativeMessageBox::showAsync(juce::MessageBoxOptions()
-                                              .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                              .withTitle("Delete Script")
-                                              .withMessage("Delete script \"" + name + "\"?")
-                                              .withButton("Yes")
-                                              .withButton("No"),
-                                          [this, name](int result)
-                                          {
-                                              if (result != 0)
-                                              {
-                                                  return;
-                                              }
-                                              if (processorRef.deleteScriptNamed(name))
-                                              {
-                                                  m_statusBar.showMessage("Deleted '" + name + "'");
-                                              }
-                                              else
-                                              {
-                                                  m_statusBar.showMessage("Delete failed");
-                                              }
-                                          });
+        juce::NativeMessageBox::showForOptionsAsync(juce::MessageBoxOptions()
+                                                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                        .withTitle("Delete Script")
+                                                        .withMessage("Delete script \"" + name + "\"?")
+                                                        .withButton("Yes", 0)
+                                                        .withButton("No", 1),
+                                                    [this, name](int result)
+                                                    {
+                                                        if (result != 0)
+                                                        {
+                                                            return;
+                                                        }
+                                                        if (processorRef.deleteScriptNamed(name))
+                                                        {
+                                                            m_statusBar.showMessage("Deleted '" + name + "'");
+                                                        }
+                                                        else
+                                                        {
+                                                            m_statusBar.showMessage("Delete failed");
+                                                        }
+                                                    });
     }
 
     void toggleAuthoringMode()
@@ -1187,6 +1187,7 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     juce::Component::SafePointer<ScriptEditorWindow> m_scriptEditorContent;
     static constexpr int kAuthoringModeToggleId = 15000;
     static constexpr int kAuthoringModeOpenBrowserId = 15001;
+
 
     CustomRotaryDial levelDial{this};
     CustomRotaryDial materialDial{this};

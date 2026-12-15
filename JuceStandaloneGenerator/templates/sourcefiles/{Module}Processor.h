@@ -287,18 +287,14 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             {
                 if (m_fileIo.areParametersModified())
                 {
-                    juce::NativeMessageBox::showAsync(
+                    juce::NativeMessageBox::showForOptionsAsync(
                         juce::MessageBoxOptions()
                             .withIconType(juce::MessageBoxIconType::QuestionIcon)
                             .withTitle("Save Parameters")
                             .withMessage("Parameters have changed, do you want to save before loading new patch?")
-                            .withButton("Yes")
-                            .withButton("No"),
-                        [this, patchIndex = m_patchIndex](int result)
-                        {
-                            // showAsync returns the plain index of the clicked button (0 = "Yes", 1 = "No").
-                            handlePatchChange(patchIndex, result == 0);
-                        });
+                            .withButton("Yes", 0)
+                            .withButton("No", 1),
+                        [this, patchIndex = m_patchIndex](int result) { handlePatchChange(patchIndex, result == 0); });
                 }
                 else
                 {
@@ -362,13 +358,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else

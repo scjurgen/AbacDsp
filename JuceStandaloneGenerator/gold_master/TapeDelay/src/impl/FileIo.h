@@ -5,6 +5,7 @@
 #include <functional>
 #include <iostream>
 #include <juce_core/juce_core.h>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,7 @@ class FileIo
     void initialize(const std::vector<int>& patchIndex)
     {
         m_currentPatch = patchIndex;
+
         loadPatch(patchIndex);
         m_currentParams.clearModified();
         m_isInitialized = true;
@@ -87,6 +89,28 @@ class FileIo
         return m_currentParams;
     }
 
+    [[nodiscard]] std::string currentParametersAsJson() const
+    {
+        return nlohmann::json(m_currentParams).dump();
+    }
+
+    // Applies a full parameter snapshot captured elsewhere (e.g. embedded in a
+    // saved loop) rather than one of the on-disk patch slots/names.
+    bool loadParametersFromJson(const std::string& text)
+    {
+        try
+        {
+            m_currentParams = nlohmann::json::parse(text).get<PatchParameters>();
+            m_currentParams.clearModified();
+            return true;
+        }
+        catch (const nlohmann::json::exception& e)
+        {
+            reportCorruptPatch("<embedded>", e.what());
+            return false;
+        }
+    }
+
     void forceSave()
     {
         savePatch(m_currentPatch);
@@ -96,9 +120,11 @@ class FileIo
     [[nodiscard]] std::vector<std::string> listPatchNames() const
     {
         std::vector<std::string> names;
-        for (const auto& f : getPatchDirectory().findChildFiles(juce::File::findFiles, false, "*.json"))
+        const auto rootDir = getPatchDirectory();
+        for (const auto& f : rootDir.findChildFiles(juce::File::findFiles, true, "*.json"))
         {
-            names.push_back(f.getFileNameWithoutExtension().toStdString());
+            const auto relative = f.getRelativePathFrom(rootDir).replaceCharacter('\\', '/');
+            names.push_back(relative.upToLastOccurrenceOf(".json", false, false).toStdString());
         }
         std::sort(names.begin(), names.end());
         return names;
@@ -138,12 +164,20 @@ class FileIo
             std::cerr << "FileIo: ERROR - Failed to open " << filename << " for reading" << std::endl;
             return false;
         }
-        nlohmann::json j;
-        in >> j;
-        m_currentParams = j.get<PatchParameters>();
-        m_currentPatchName = name;
-        m_currentParams.clearModified();
-        return true;
+        try
+        {
+            nlohmann::json j;
+            in >> j;
+            m_currentParams = j.get<PatchParameters>();
+            m_currentPatchName = name;
+            m_currentParams.clearModified();
+            return true;
+        }
+        catch (const nlohmann::json::exception& e)
+        {
+            reportCorruptPatch(filename, e.what());
+            return false;
+        }
     }
 
     bool deletePatchNamed(const std::string& name)
@@ -178,6 +212,7 @@ class FileIo
         }
         return true;
     }
+
 
   private:
     // JUCE's userApplicationDataDirectory is bare "~/Library" on macOS; the
@@ -217,17 +252,48 @@ class FileIo
         return -1;
     }
 
-    // Named patches are stored one file per name, so the name has to survive as a filename;
-    // strip characters that are invalid (or awkward, e.g. path separators) across platforms.
+    // A patch file that fails to parse or no longer matches PatchParameters' fields must not
+    // crash the load: report it and leave m_currentParams untouched (default at startup, or
+    // whatever was last successfully loaded/edited otherwise).
+    static void reportCorruptPatch(const std::string& filename, const std::string& reason)
+    {
+        std::cerr << "FileIo: ERROR - Corrupt or incompatible patch file, keeping current settings.\n"
+                  << "  File: " << filename << "\n"
+                  << "  Reason: " << reason << std::endl;
+    }
+
+    // Named patches are stored one file per name. A "/" in the name denotes a subfolder
+    // (e.g. "chorus/classic tri chorus"), created on demand; each path segment is otherwise
+    // sanitized to strip characters invalid in filenames across platforms.
     static std::string getNamedPatchFilename(const std::string& name)
     {
-        const juce::String sanitized = juce::String(name).removeCharacters("/\\:*?\"<>|").trim();
-        if (sanitized.isEmpty())
+        juce::StringArray segments;
+        segments.addTokens(juce::String(name), "/", "");
+        segments.trim();
+        segments.removeEmptyStrings();
+        if (segments.isEmpty())
         {
             return {};
         }
-        return getPatchDirectory().getChildFile(sanitized + ".json").getFullPathName().toStdString();
+        juce::File dir = getPatchDirectory();
+        for (int i = 0; i < segments.size() - 1; ++i)
+        {
+            const juce::String sanitized = segments[i].removeCharacters("\\:*?\"<>|");
+            if (sanitized.isEmpty())
+            {
+                return {};
+            }
+            dir = dir.getChildFile(sanitized);
+        }
+        const juce::String fileName = segments[segments.size() - 1].removeCharacters("\\:*?\"<>|");
+        if (fileName.isEmpty())
+        {
+            return {};
+        }
+        dir.createDirectory();
+        return dir.getChildFile(fileName + ".json").getFullPathName().toStdString();
     }
+
 
     bool savePatch(const std::vector<int>& patchIndex)
     {
@@ -255,12 +321,20 @@ class FileIo
             m_currentParams = PatchParameters{};
             return false;
         }
-        nlohmann::json j;
-        in >> j;
-        m_currentParams = j.get<PatchParameters>();
-        std::cout << "FileIo: File " << filename << " loaded" << std::endl;
-        std::cout << j.dump() << std::endl << std::endl;
-        return true;
+        try
+        {
+            nlohmann::json j;
+            in >> j;
+            m_currentParams = j.get<PatchParameters>();
+            std::cout << "FileIo: File " << filename << " loaded" << std::endl;
+            std::cout << j.dump() << std::endl << std::endl;
+            return true;
+        }
+        catch (const nlohmann::json::exception& e)
+        {
+            reportCorruptPatch(filename, e.what());
+            return false;
+        }
     }
 
     bool m_isInitialized = false;

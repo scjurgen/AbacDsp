@@ -5,6 +5,7 @@
  * Keep the file readonly
  */
 
+#include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Analysis/EnvelopeFollower.h"
@@ -66,6 +67,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_ccActive[i].valueHigh.store(kDefaultCcMappings[i].valueHigh, std::memory_order_relaxed);
         }
         m_fileIo.initialize(m_patchIndex);
+        initAuthoringServer();
     }
     ~AudioPluginAudioProcessor() override
     {
@@ -124,6 +126,9 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                 m_ccActive[i].valueHigh.store(clampToParamRange(i, entry.valueHigh), std::memory_order_relaxed);
             }
         }
+        m_authoringMidiCollector.reset(sampleRate);
+        m_authoringMidiCollector.ensureStorageAllocated(2048);
+        m_authoringRecorder.prepare(sampleRate, getTotalNumOutputChannels());
 
         juce::ignoreUnused(samplesPerBlock);
         m_fileIo.enable();
@@ -526,109 +531,109 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("dry"))
         {
             const auto& range = m_parameters.getParameterRange("dry");
-            float normalized = range.convertTo0to1(params.dry);
+            float normalized = range.convertTo0to1(static_cast<float>(params.dry));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("wet"))
         {
             const auto& range = m_parameters.getParameterRange("wet");
-            float normalized = range.convertTo0to1(params.wet);
+            float normalized = range.convertTo0to1(static_cast<float>(params.wet));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("bpm"))
         {
             const auto& range = m_parameters.getParameterRange("bpm");
-            float normalized = range.convertTo0to1(params.bpm);
+            float normalized = range.convertTo0to1(static_cast<float>(params.bpm));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("hostSync"))
         {
             const auto& range = m_parameters.getParameterRange("hostSync");
-            float normalized = range.convertTo0to1(params.hostSync);
+            float normalized = range.convertTo0to1(static_cast<float>(params.hostSync));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("division"))
         {
             const auto& range = m_parameters.getParameterRange("division");
-            float normalized = range.convertTo0to1(params.division);
+            float normalized = range.convertTo0to1(static_cast<float>(params.division));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("feedback"))
         {
             const auto& range = m_parameters.getParameterRange("feedback");
-            float normalized = range.convertTo0to1(params.feedback);
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedback));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("feedbackBeats"))
         {
             const auto& range = m_parameters.getParameterRange("feedbackBeats");
-            float normalized = range.convertTo0to1(params.feedbackBeats);
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedbackBeats));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("reverbWet"))
         {
             const auto& range = m_parameters.getParameterRange("reverbWet");
-            float normalized = range.convertTo0to1(params.reverbWet);
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbWet));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("reverbSize"))
         {
             const auto& range = m_parameters.getParameterRange("reverbSize");
-            float normalized = range.convertTo0to1(params.reverbSize);
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbSize));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("reverbDecay"))
         {
             const auto& range = m_parameters.getParameterRange("reverbDecay");
-            float normalized = range.convertTo0to1(params.reverbDecay);
+            float normalized = range.convertTo0to1(static_cast<float>(params.reverbDecay));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam1"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam1");
-            float normalized = range.convertTo0to1(params.luaParam1);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam1));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam2"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam2");
-            float normalized = range.convertTo0to1(params.luaParam2);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam2));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam3"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam3");
-            float normalized = range.convertTo0to1(params.luaParam3);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam3));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam4"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam4");
-            float normalized = range.convertTo0to1(params.luaParam4);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam4));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam5"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam5");
-            float normalized = range.convertTo0to1(params.luaParam5);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam5));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam6"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam6");
-            float normalized = range.convertTo0to1(params.luaParam6);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam6));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam7"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam7");
-            float normalized = range.convertTo0to1(params.luaParam7);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam7));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("luaParam8"))
         {
             const auto& range = m_parameters.getParameterRange("luaParam8");
-            float normalized = range.convertTo0to1(params.luaParam8);
+            float normalized = range.convertTo0to1(static_cast<float>(params.luaParam8));
             p->setValueNotifyingHost(normalized);
         }
 
@@ -657,13 +662,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -779,13 +784,134 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         return FileIo::saveUserLibraryScript(name.toStdString(), content.toStdString());
     }
 
+    // Raw JSON of a saved named patch, for the Authoring HTTP API's GET /patches/{name}.
+    [[nodiscard]] std::optional<juce::String> getPatchJson(const juce::String& name) const
+    {
+        const auto json = m_fileIo.readPatchJson(name.toStdString());
+        return json ? std::optional<juce::String>(juce::String(*json)) : std::nullopt;
+    }
+
+    // Loads and applies a named patch directly, no "save unsaved changes first?" prompt -
+    // requestLoadPatch()'s modal dialog would otherwise block the HTTP request forever.
+    bool applyPatchNamed(const juce::String& name)
+    {
+        if (!m_fileIo.loadPatchNamed(name.toStdString()))
+        {
+            return false;
+        }
+        applyLoadedParametersToHost();
+        return true;
+    }
+
+    // Raw source of an installed library, for the Authoring HTTP API's GET /libraries/{name}
+    // - unlike getLibraryScriptText(), which returns a friendly placeholder comment on a
+    // miss (for the in-app dropdown), this reports a real 404 the HTTP layer can act on.
+    [[nodiscard]] std::optional<juce::String> getLibraryScriptSource(const juce::String& name) const
+    {
+        const auto lookup = FileIo::resolveLibraryScript(name.toStdString());
+        return lookup.source ? std::optional<juce::String>(juce::String(*lookup.source)) : std::nullopt;
+    }
+
+    // Mirrors the old LlmAssistWatcher's applyLibraryAndPull(): saves to Library/User/,
+    // then re-applies the current script so any import "{name}" is genuinely re-resolved
+    // and validated - compiled/error describe that re-apply, not the library file alone.
+    std::pair<bool, juce::String> applyLibraryScript(const juce::String& name, const juce::String& content)
+    {
+        if (!saveUserLibraryScript(name, content))
+        {
+            return {false, "failed to save library script (invalid name or write error)"};
+        }
+        const bool compiled = applyScriptText(getScriptText());
+        return {compiled, compiled ? juce::String{} : juce::String(scriptErrorMessage())};
+    }
+
+    // Cross-thread-safe by design (see juce_MidiMessageCollector.h) - AuthoringHttpServer
+    // calls this straight from its own worker thread, no message-thread hop needed.
+    void injectAuthoringMidi(const juce::MidiMessage& message)
+    {
+        m_authoringMidiCollector.addMessageToQueue(message);
+    }
+
+    // For the Authoring HTTP API's POST /record/start - see AuthoringHttpServer.h's
+    // authoringRecordingsDirectory() for why the target folder is shared, not chosen here.
+    AuthoringRecordStartResult startAuthoringRecording()
+    {
+        const auto file = authoringRecordingsDirectory(JucePlugin_Name)
+                              .getChildFile("rec-" + juce::String(currentProcessId()) + "-" +
+                                            juce::String(juce::Time::currentTimeMillis()) + ".wav");
+        return m_authoringRecorder.start(file);
+    }
+
+    AuthoringRecordStopResult stopAuthoringRecording()
+    {
+        return m_authoringRecorder.stop();
+    }
+
+    // Wires the callback surface AuthoringHttpServer needs to reach the running instance's
+    // script/patch state - same callbacks the old LlmAssistWatcher used, plus context reads.
+    void initAuthoringServer()
+    {
+        m_authoringServer.applyScriptText = [this](const juce::String& text) { return applyScriptText(text); };
+        m_authoringServer.scriptErrorMessage = [this] { return juce::String(scriptErrorMessage()); };
+        m_authoringServer.hasScriptError = [this] { return hasScriptError(); };
+        m_authoringServer.currentScriptText = [this] { return getScriptText(); };
+        m_authoringServer.currentScriptName = [this] { return getCurrentScriptName(); };
+        m_authoringServer.currentPatchName = [this] { return getCurrentPatchName(); };
+        m_authoringServer.libraryScriptNames = [this] { return getLibraryScriptNames(); };
+        m_authoringServer.uiParamSlots = [this]
+        {
+            const auto slots = getLuaUiParamSlots();
+            return std::vector<LuaUiParamSlot>(slots.begin(), slots.end());
+        };
+        m_authoringServer.cpuLoadPercent = [this] { return getCpuLoad(); };
+        m_authoringServer.wrapperTypeDescription = [this]
+        { return juce::AudioProcessor::getWrapperTypeDescription(wrapperType); };
+        m_authoringServer.patchNames = [this] { return listPatchNames(); };
+        m_authoringServer.patchJson = [this](const juce::String& name) { return getPatchJson(name); };
+        m_authoringServer.savePatchNamed = [this](const juce::String& name) { return saveCurrentPatchAs(name); };
+        m_authoringServer.loadPatchNamed = [this](const juce::String& name) { return applyPatchNamed(name); };
+        m_authoringServer.deletePatchNamed = [this](const juce::String& name) { return deletePatchNamed(name); };
+        m_authoringServer.libraryScriptSource = [this](const juce::String& name)
+        { return getLibraryScriptSource(name); };
+        m_authoringServer.applyLibraryScript = [this](const juce::String& name, const juce::String& content)
+        { return applyLibraryScript(name, content); };
+        m_authoringServer.injectMidi = [this](const juce::MidiMessage& message) { injectAuthoringMidi(message); };
+        m_authoringServer.startRecording = [this] { return startAuthoringRecording(); };
+        m_authoringServer.stopRecording = [this] { return stopAuthoringRecording(); };
+        m_authoringServer.isRecordingActive = [this] { return m_authoringRecorder.isRecording(); };
+        m_authoringServer.recordingElapsedSeconds = [this] { return m_authoringRecorder.elapsedSeconds(); };
+    }
+
+    // Never auto-started from a saved setting - Authoring Mode requires an explicit
+    // toggle every session (see the Editor's Authoring menu), the same "always off on a
+    // fresh instance" guarantee the old LlmAssistWatcher's m_llmAssistActive already had.
+    bool setAuthoringModeEnabled(const bool enabled)
+    {
+        if (enabled)
+        {
+            return m_authoringServer.start(JucePlugin_Name);
+        }
+        m_authoringServer.stop();
+        return false;
+    }
+
+    [[nodiscard]] bool isAuthoringModeEnabled() const noexcept
+    {
+        return m_authoringServer.isRunning();
+    }
+
+    [[nodiscard]] juce::URL authoringDashboardUrl() const
+    {
+        return m_authoringServer.dashboardUrl();
+    }
+
 
     void computeCpuLoad(std::chrono::nanoseconds elapsed, size_t numSamples)
     {
         samplesProcessed += numSamples;
         elapsedTotalNanoSeconds += static_cast<size_t>(elapsed.count());
         constexpr float secondsPoll = 0.5f;
-        if (samplesProcessed > m_sampleRate * secondsPoll)
+        if (static_cast<float>(samplesProcessed) > static_cast<float>(m_sampleRate) * secondsPoll)
         {
             const auto pRate = static_cast<float>(100.0 * static_cast<double>(elapsedTotalNanoSeconds) /
                                                   (secondsPoll * 1'000'000'000.0));
@@ -793,7 +919,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_runningWindowCpu -= m_avgCpu[m_head];
             m_avgCpu[m_head++] = static_cast<size_t>(pRate * 100.f);
             m_head = m_head % m_avgCpu.size();
-            m_cpuLoad.store(m_runningWindowCpu * 0.01f / m_avgCpu.size());
+            m_cpuLoad.store(static_cast<float>(m_runningWindowCpu) * 0.01f / static_cast<float>(m_avgCpu.size()));
             elapsedTotalNanoSeconds = 0;
             samplesProcessed = 0;
         }
@@ -806,6 +932,12 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         juce::ScopedNoDenormals noDenormals;
         const auto beginTime = std::chrono::high_resolution_clock::now();
+        // Merges HTTP-injected MIDI (POST /midi) into the real buffer below; gated on
+        // Authoring Mode so a normal shipped instance pays no cost when it's off.
+        if (isAuthoringModeEnabled())
+        {
+            m_authoringMidiCollector.removeNextBlockOfMessages(midiMessages, buffer.getNumSamples());
+        }
 
         if (!midiMessages.isEmpty())
         {
@@ -855,6 +987,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
+        }
+        // Feeds POST /record's WAV capture when a recording is in progress; pushBlock()
+        // itself is a no-op otherwise, and this whole call costs nothing when Authoring
+        // Mode is off.
+        if (isAuthoringModeEnabled())
+        {
+            m_authoringRecorder.pushBlock(buffer);
         }
         for (int c = 0; c < std::min(2, buffer.getNumChannels()); ++c)
         {
@@ -1049,5 +1188,11 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     AbacDsp::SimpleSpectrogram m_spectrogram;
     std::vector<int> m_patchIndex;
     FileIo m_fileIo;
+    AuthoringAudioRecorder m_authoringRecorder;
+    juce::MidiMessageCollector m_authoringMidiCollector;
+    // Declared last so it is destroyed first - its destructor blocks until every
+    // in-flight request finishes, and a handler reaches into this processor meanwhile.
+    AuthoringHttpServer m_authoringServer;
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioPluginAudioProcessor)
 };

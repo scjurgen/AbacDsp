@@ -35,6 +35,7 @@ STATIC_EXCLUDE_FILES = {
     "src/inc/CpuMeter.h",
     "src/inc/CustomRotaryDial.h",
     "src/inc/MomentaryToggleButton.h",
+    "src/inc/SectionDivider.h",
     "src/inc/GenericMeter.h",
     "src/inc/StatusBar.h",
     "src/inc/SpectrogramDisplay.h",

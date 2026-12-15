@@ -146,6 +146,9 @@ def construct_boxes(m: dict, section: str = 'layout', layout: dict | None = None
                         flex_line += ".withFlex(0).withHeight(Constants::Text::labelHeight).withAlignSelf(juce::FlexItem::AlignSelf::stretch)"
                     else:
                         flex_line += ".withWidth(Constants::Text::labelWidth).withHeight(Constants::Text::labelHeight).withAlignSelf(juce::FlexItem::AlignSelf::center)"
+                case 'divider':
+                    # a vertical line, so only meaningful in a row
+                    flex_line += ".withFlex(0).withWidth(3.0f).withAlignSelf(juce::FlexItem::AlignSelf::stretch)"
                 case 'label':
                     if isColumn:
                         flex_line += ".withFlex(0).withHeight(Constants::Text::labelHeight).withAlignSelf(juce::FlexItem::AlignSelf::stretch)"

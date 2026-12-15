@@ -12,11 +12,12 @@
 // so the main plugin window stays interactive while this is open. The dropdown picks
 // between the current patch script and any installed library script - a library is always
 // shown read-only; the patch script's own read-only state is pushed in via setReadOnly()
-// (true while LLM-Assist is active, so a live refresh from a watched-folder pull can never
-// clobber an in-progress edit). Apply calls onApply and never closes the window itself, so
-// the user can keep iterating; a non-empty return is shown inline, an empty one clears any
-// prior error. Cancel always closes (via the parent window's closeButtonPressed()). Reset
-// replaces the editor's text with onReset()'s skeleton but does not apply or close.
+// (true while Authoring Mode is active, banner shown to make that state visible). Apply
+// calls onApply and never closes the window itself, so the user can keep iterating; a
+// non-empty return is shown inline, an empty one clears any prior error. Cancel always
+// closes (via the parent window's closeButtonPressed()). Reset replaces the editor's text
+// with onReset()'s skeleton but does not apply or close. Docs calls onOpenDocs and is
+// disabled until setDocsAvailable(true) is called.
 class ScriptEditorWindow final : public juce::Component
 {
   public:
@@ -25,6 +26,8 @@ class ScriptEditorWindow final : public juce::Component
     std::function<juce::String(const juce::String&)> onApply;
     // Returns the skeleton text to load into the editor.
     std::function<juce::String()> onReset;
+    // Opens this example's scripting reference (called only while setDocsAvailable(true)).
+    std::function<void()> onOpenDocs;
 
     ScriptEditorWindow()
         : m_editor(m_codeDocument, &m_tokeniser)
@@ -42,6 +45,24 @@ class ScriptEditorWindow final : public juce::Component
         m_errorLabel.setColour(juce::Label::textColourId, juce::Colours::orangered);
         m_errorLabel.setJustificationType(juce::Justification::centredLeft);
         addAndMakeVisible(m_errorLabel);
+
+        m_authoringBanner.setJustificationType(juce::Justification::centred);
+        m_authoringBanner.setFont(juce::Font(juce::FontOptions(13.f, juce::Font::bold)));
+        m_authoringBanner.setColour(juce::Label::textColourId, juce::Colours::black);
+        m_authoringBanner.setColour(juce::Label::backgroundColourId, juce::Colours::orange);
+        addAndMakeVisible(m_authoringBanner);
+        m_authoringBanner.setVisible(false);
+
+        m_docsButton.setButtonText("Docs");
+        m_docsButton.onClick = [this]
+        {
+            if (onOpenDocs)
+            {
+                onOpenDocs();
+            }
+        };
+        m_docsButton.setEnabled(false);
+        addAndMakeVisible(m_docsButton);
 
         m_resetButton.setButtonText("Reset");
         m_resetButton.onClick = [this] { reset(); };
@@ -79,6 +100,15 @@ class ScriptEditorWindow final : public juce::Component
         {
             applyReadOnlyState(readOnly);
         }
+        refreshAuthoringBanner();
+    }
+
+    // Enables the Docs button; left disabled otherwise, so it never invites a click that
+    // silently does nothing (e.g. when this example's scripting.html isn't available - see
+    // onOpenDocs and the <Module>_SCRIPTING_DOCS_FILE compile definition).
+    void setDocsAvailable(const bool available)
+    {
+        m_docsButton.setEnabled(available);
     }
 
     // Populates the dropdown with "Patch Script" plus each of `names`; textForName is
@@ -103,9 +133,16 @@ class ScriptEditorWindow final : public juce::Component
         buttonRow.removeFromRight(8);
         m_applyButton.setBounds(buttonRow.removeFromRight(90));
         m_resetButton.setBounds(buttonRow.removeFromLeft(90));
+        buttonRow.removeFromLeft(8);
+        m_docsButton.setBounds(buttonRow.removeFromLeft(90));
         area.removeFromBottom(4);
         m_errorLabel.setBounds(area.removeFromBottom(20));
         area.removeFromBottom(4);
+        if (m_authoringBanner.isVisible())
+        {
+            m_authoringBanner.setBounds(area.removeFromTop(22));
+            area.removeFromTop(4);
+        }
         m_sourceCombo.setBounds(area.removeFromTop(24));
         area.removeFromTop(4);
         m_editor.setBounds(area);
@@ -184,11 +221,28 @@ class ScriptEditorWindow final : public juce::Component
         {
             m_editor.loadContent(m_patchScriptText);
             applyReadOnlyState(m_patchReadOnly);
+            refreshAuthoringBanner();
             return;
         }
         const auto text = m_libraryScriptText ? m_libraryScriptText(m_sourceCombo.getText()) : juce::String{};
         m_editor.loadContent(text);
         applyReadOnlyState(true);
+        refreshAuthoringBanner();
+    }
+
+    // Distinct from a library script's always-read-only state: this banner only appears
+    // when the patch script itself is view-only because Authoring Mode is running.
+    void refreshAuthoringBanner()
+    {
+        const bool active = isShowingPatchScript() && m_patchReadOnly;
+        if (m_authoringBanner.isVisible() == active)
+        {
+            return;
+        }
+        m_authoringBanner.setText(active ? "Authoring Mode active - script is view-only" : juce::String{},
+                                  juce::dontSendNotification);
+        m_authoringBanner.setVisible(active);
+        resized();
     }
 
     void apply()
@@ -224,6 +278,8 @@ class ScriptEditorWindow final : public juce::Component
     juce::LuaTokeniser m_tokeniser;
     juce::CodeEditorComponent m_editor;
     juce::Label m_errorLabel;
+    juce::Label m_authoringBanner;
+    juce::TextButton m_docsButton;
     juce::TextButton m_resetButton;
     juce::TextButton m_applyButton;
     juce::TextButton m_cancelButton;

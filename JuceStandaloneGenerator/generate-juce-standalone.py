@@ -83,6 +83,7 @@ CPP_SOURCE_FILES_FIXED = [
     "inc/GrooveBrowserWindow.h",
     "inc/GuiConstants.h",
     "inc/MomentaryToggleButton.h",
+    "inc/SectionDivider.h",
     "inc/SliceWaveDisplay.h",
     "inc/SpectrogramDisplay.h",
     "inc/StatusBar.h",

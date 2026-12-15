@@ -235,30 +235,36 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
-        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("onOff", 1), "Power", 0));
+        params.push_back(std::make_unique<juce::AudioParameterBool>(juce::ParameterID("onOff", 1),
+                                                                    juce::String::fromUTF8("Power"), 0));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("input", 1), "Input", juce::NormalisableRange<float>(0, 50, 0.1, 1, false), 2,
+            juce::ParameterID("input", 1), juce::String::fromUTF8("Input"),
+            juce::NormalisableRange<float>(0, 50, 0.1, 1, false), 2,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 2) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("modulationDepth", 1), "Depth", juce::NormalisableRange<float>(1, 50, 0.01, 0.8, false),
-            2,
+            juce::ParameterID("modulationDepth", 1), juce::String::fromUTF8("Depth"),
+            juce::NormalisableRange<float>(1, 50, 0.01, 0.8, false), 2,
             juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 2) + " ms"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("mix", 1), "Mix", juce::NormalisableRange<float>(-100, 100, 1, 1, false), 0.0,
+            juce::ParameterID("mix", 1), juce::String::fromUTF8("Mix"),
+            juce::NormalisableRange<float>(-100, 100, 1, 1, false), 0.0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("density", 1), "Density", juce::NormalisableRange<float>(1, 12, 0.01, 1, false), 1,
+            juce::ParameterID("density", 1), juce::String::fromUTF8("Density"),
+            juce::NormalisableRange<float>(1, 12, 0.01, 1, false), 1,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("threshold", 1), "Threshold", juce::NormalisableRange<float>(1, 12, 0, 1, false), 1,
+            juce::ParameterID("threshold", 1), juce::String::fromUTF8("Threshold"),
+            juce::NormalisableRange<float>(1, 12, 0, 1, false), 1,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 4) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("knee", 1), "Knee", juce::NormalisableRange<float>(1, 12, 0.01, 1, false), 1,
+            juce::ParameterID("knee", 1), juce::String::fromUTF8("Knee"),
+            juce::NormalisableRange<float>(1, 12, 0.01, 1, false), 1,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 2) + " dB"; })));
 
@@ -349,43 +355,43 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("onOff"))
         {
             const auto& range = m_parameters.getParameterRange("onOff");
-            float normalized = range.convertTo0to1(params.onOff);
+            float normalized = range.convertTo0to1(static_cast<float>(params.onOff));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("input"))
         {
             const auto& range = m_parameters.getParameterRange("input");
-            float normalized = range.convertTo0to1(params.input);
+            float normalized = range.convertTo0to1(static_cast<float>(params.input));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("modulationDepth"))
         {
             const auto& range = m_parameters.getParameterRange("modulationDepth");
-            float normalized = range.convertTo0to1(params.modulationDepth);
+            float normalized = range.convertTo0to1(static_cast<float>(params.modulationDepth));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("mix"))
         {
             const auto& range = m_parameters.getParameterRange("mix");
-            float normalized = range.convertTo0to1(params.mix);
+            float normalized = range.convertTo0to1(static_cast<float>(params.mix));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("density"))
         {
             const auto& range = m_parameters.getParameterRange("density");
-            float normalized = range.convertTo0to1(params.density);
+            float normalized = range.convertTo0to1(static_cast<float>(params.density));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("threshold"))
         {
             const auto& range = m_parameters.getParameterRange("threshold");
-            float normalized = range.convertTo0to1(params.threshold);
+            float normalized = range.convertTo0to1(static_cast<float>(params.threshold));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("knee"))
         {
             const auto& range = m_parameters.getParameterRange("knee");
-            float normalized = range.convertTo0to1(params.knee);
+            float normalized = range.convertTo0to1(static_cast<float>(params.knee));
             p->setValueNotifyingHost(normalized);
         }
     }
@@ -409,13 +415,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -451,12 +457,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         return m_fileIo.renamePatchNamed(oldName.toStdString(), newName.toStdString());
     }
 
+
     void computeCpuLoad(std::chrono::nanoseconds elapsed, size_t numSamples)
     {
         samplesProcessed += numSamples;
         elapsedTotalNanoSeconds += static_cast<size_t>(elapsed.count());
         constexpr float secondsPoll = 0.5f;
-        if (samplesProcessed > m_sampleRate * secondsPoll)
+        if (static_cast<float>(samplesProcessed) > static_cast<float>(m_sampleRate) * secondsPoll)
         {
             const auto pRate = static_cast<float>(100.0 * static_cast<double>(elapsedTotalNanoSeconds) /
                                                   (secondsPoll * 1'000'000'000.0));
@@ -464,7 +471,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_runningWindowCpu -= m_avgCpu[m_head];
             m_avgCpu[m_head++] = static_cast<size_t>(pRate * 100.f);
             m_head = m_head % m_avgCpu.size();
-            m_cpuLoad.store(m_runningWindowCpu * 0.01f / m_avgCpu.size());
+            m_cpuLoad.store(static_cast<float>(m_runningWindowCpu) * 0.01f / static_cast<float>(m_avgCpu.size()));
             elapsedTotalNanoSeconds = 0;
             samplesProcessed = 0;
         }
@@ -490,7 +497,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_envInput[c].feed(std::span{buffer.getReadPointer(c), static_cast<size_t>(buffer.getNumSamples())});
             m_inputDb[c].store(std::log10(m_envInput[c].getRms()) * 20.f);
         }
-        if ((getTotalNumInputChannels() == 2) && (getTotalNumOutputChannels() == 2))
+        if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
         }

@@ -227,19 +227,23 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("gain", 1), "Gain", juce::NormalisableRange<float>(-60, 60, 0.1, 1, false), 0,
+            juce::ParameterID("gain", 1), juce::String::fromUTF8("Gain"),
+            juce::NormalisableRange<float>(-60, 60, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("lowShelving", 1), "Low", juce::NormalisableRange<float>(-24, 24, 0.1, 1, false), 0,
+            juce::ParameterID("lowShelving", 1), juce::String::fromUTF8("Low"),
+            juce::NormalisableRange<float>(-24, 24, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("highShelving", 1), "High", juce::NormalisableRange<float>(-24, 24, 0.1, 1, false), 0,
+            juce::ParameterID("highShelving", 1), juce::String::fromUTF8("High"),
+            juce::NormalisableRange<float>(-24, 24, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " dB"; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("latency", 1), "Latency", juce::NormalisableRange<float>(0, 100, 0.1, 0.25, false), 0,
+            juce::ParameterID("latency", 1), juce::String::fromUTF8("Latency"),
+            juce::NormalisableRange<float>(0, 100, 0.1, 0.25, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " ms"; })));
 
@@ -312,25 +316,25 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         if (auto* p = m_parameters.getParameter("gain"))
         {
             const auto& range = m_parameters.getParameterRange("gain");
-            float normalized = range.convertTo0to1(params.gain);
+            float normalized = range.convertTo0to1(static_cast<float>(params.gain));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("lowShelving"))
         {
             const auto& range = m_parameters.getParameterRange("lowShelving");
-            float normalized = range.convertTo0to1(params.lowShelving);
+            float normalized = range.convertTo0to1(static_cast<float>(params.lowShelving));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("highShelving"))
         {
             const auto& range = m_parameters.getParameterRange("highShelving");
-            float normalized = range.convertTo0to1(params.highShelving);
+            float normalized = range.convertTo0to1(static_cast<float>(params.highShelving));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("latency"))
         {
             const auto& range = m_parameters.getParameterRange("latency");
-            float normalized = range.convertTo0to1(params.latency);
+            float normalized = range.convertTo0to1(static_cast<float>(params.latency));
             p->setValueNotifyingHost(normalized);
         }
     }
@@ -354,13 +358,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
     {
         if (m_fileIo.areParametersModified())
         {
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Save Parameters")
                     .withMessage("Parameters have changed, do you want to save before loading this patch?")
-                    .withButton("Yes")
-                    .withButton("No"),
+                    .withButton("Yes", 0)
+                    .withButton("No", 1),
                 [this, name](int result) { finishLoadNamedPatch(name, result == 0); });
         }
         else
@@ -416,7 +420,7 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             m_envInput[c].feed(std::span{buffer.getReadPointer(c), static_cast<size_t>(buffer.getNumSamples())});
             m_inputDb[c].store(std::log10(m_envInput[c].getRms()) * 20.f);
         }
-        if ((getTotalNumInputChannels() == 2) && (getTotalNumOutputChannels() == 2))
+        if (getTotalNumOutputChannels() == 2)
         {
             fixedRunner->processBlock(buffer);
         }

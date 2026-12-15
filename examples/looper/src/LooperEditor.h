@@ -1124,27 +1124,27 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     void confirmAndDeletePatch(const juce::String& name)
     {
-        juce::NativeMessageBox::showAsync(juce::MessageBoxOptions()
-                                              .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                              .withTitle("Delete Patch")
-                                              .withMessage("Delete patch \"" + name + "\"?")
-                                              .withButton("Yes")
-                                              .withButton("No"),
-                                          [this, name](int result)
-                                          {
-                                              if (result != 0)
-                                              {
-                                                  return;
-                                              }
-                                              if (processorRef.deletePatchNamed(name))
-                                              {
-                                                  m_statusBar.showMessage("Deleted '" + name + "'");
-                                              }
-                                              else
-                                              {
-                                                  m_statusBar.showMessage("Delete failed");
-                                              }
-                                          });
+        juce::NativeMessageBox::showForOptionsAsync(juce::MessageBoxOptions()
+                                                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                        .withTitle("Delete Patch")
+                                                        .withMessage("Delete patch \"" + name + "\"?")
+                                                        .withButton("Yes", 0)
+                                                        .withButton("No", 1),
+                                                    [this, name](int result)
+                                                    {
+                                                        if (result != 0)
+                                                        {
+                                                            return;
+                                                        }
+                                                        if (processorRef.deletePatchNamed(name))
+                                                        {
+                                                            m_statusBar.showMessage("Deleted '" + name + "'");
+                                                        }
+                                                        else
+                                                        {
+                                                            m_statusBar.showMessage("Delete failed");
+                                                        }
+                                                    });
     }
 
     // Reuses buildGroupedMenu() from the PRESETBROWSER section above; a blueprint
@@ -1270,27 +1270,27 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
 
     void confirmAndDeleteLoop(const juce::String& name)
     {
-        juce::NativeMessageBox::showAsync(juce::MessageBoxOptions()
-                                              .withIconType(juce::MessageBoxIconType::WarningIcon)
-                                              .withTitle("Delete Loop")
-                                              .withMessage("Delete loop \"" + name + "\"?")
-                                              .withButton("Yes")
-                                              .withButton("No"),
-                                          [this, name](int result)
-                                          {
-                                              if (result != 0)
-                                              {
-                                                  return;
-                                              }
-                                              if (processorRef.deleteLoopNamed(name))
-                                              {
-                                                  m_statusBar.showMessage("Deleted '" + name + "'");
-                                              }
-                                              else
-                                              {
-                                                  m_statusBar.showMessage("Delete failed");
-                                              }
-                                          });
+        juce::NativeMessageBox::showForOptionsAsync(juce::MessageBoxOptions()
+                                                        .withIconType(juce::MessageBoxIconType::WarningIcon)
+                                                        .withTitle("Delete Loop")
+                                                        .withMessage("Delete loop \"" + name + "\"?")
+                                                        .withButton("Yes", 0)
+                                                        .withButton("No", 1),
+                                                    [this, name](int result)
+                                                    {
+                                                        if (result != 0)
+                                                        {
+                                                            return;
+                                                        }
+                                                        if (processorRef.deleteLoopNamed(name))
+                                                        {
+                                                            m_statusBar.showMessage("Deleted '" + name + "'");
+                                                        }
+                                                        else
+                                                        {
+                                                            m_statusBar.showMessage("Delete failed");
+                                                        }
+                                                    });
     }
 
     // Polled every timer tick (see extra_timer_callbacks); surfaces a BPM
@@ -1319,13 +1319,13 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             const auto wavBpm = outcome.wavBpm;
             const auto jsonBpm = outcome.jsonBpm;
             const auto patchParamsJson = juce::String(outcome.patchParamsJson);
-            juce::NativeMessageBox::showAsync(
+            juce::NativeMessageBox::showForOptionsAsync(
                 juce::MessageBoxOptions()
                     .withIconType(juce::MessageBoxIconType::QuestionIcon)
                     .withTitle("Tempo Mismatch")
                     .withMessage("The saved tempo doesn't match the file's embedded tempo. Which one should be used?")
-                    .withButton(juce::String::fromUTF8("File (") + juce::String(wavBpm, 1) + " BPM)")
-                    .withButton(juce::String::fromUTF8("Saved (") + juce::String(jsonBpm, 1) + " BPM)"),
+                    .withButton(juce::String::fromUTF8("File (") + juce::String(wavBpm, 1) + " BPM)", 0)
+                    .withButton(juce::String::fromUTF8("Saved (") + juce::String(jsonBpm, 1) + " BPM)", 1),
                 [this, wavBpm, jsonBpm, patchParamsJson](int result)
                 {
                     processorRef.resolveLoopLoadBpm(result == 0 ? wavBpm : jsonBpm);
