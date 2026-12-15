@@ -13,22 +13,29 @@ struct PatchParameters
 {
     enum class Id : int
     {
-        bass            , // dial
-        mid             , // dial
-        treble          , // dial
-        gain            , // dial
-        level           , // dial
-        bright          , // switch
-        reverb          , // dial
-        kick            , // switch
-        spring          , // drop
-        decay           , // dial
-        dwell           , // dial
-        tremoloSpeed    , // dial
-        tremoloIntensity, // dial
-        tremoloOrganic  , // dial
-        cabinet         , // drop
-        quality          // drop
+        bass               , // dial
+        mid                , // dial
+        treble             , // dial
+        gain               , // dial
+        level              , // dial
+        bright             , // switch
+        reverb             , // dial
+        kick               , // switch
+        spring             , // drop
+        decay              , // dial
+        dwell              , // dial
+        tremoloSpeed       , // dial
+        tremoloIntensity   , // dial
+        tremoloOrganic     , // dial
+        compressorThreshold, // dial
+        compressorRatio    , // dial
+        compressorAttack   , // dial
+        compressorRelease  , // dial
+        compressorMakeup   , // dial
+        chorusSpeed        , // dial
+        chorusDepth        , // dial
+        cabinet            , // drop
+        quality             // drop
     };
 float bass{5.0f};
 float mid{5.0f};
@@ -44,6 +51,13 @@ float dwell{0.0f};
 float tremoloSpeed{5.0f};
 float tremoloIntensity{0.0f};
 float tremoloOrganic{0.0f};
+float compressorThreshold{0.0f};
+float compressorRatio{1.0f};
+float compressorAttack{20.0f};
+float compressorRelease{100.0f};
+float compressorMakeup{0.0f};
+float chorusSpeed{5.0f};
+float chorusDepth{0.0f};
 size_t cabinet{0};
 size_t quality{2};
 
@@ -63,6 +77,13 @@ size_t quality{2};
 "tremoloSpeed",
 "tremoloIntensity",
 "tremoloOrganic",
+"compressorThreshold",
+"compressorRatio",
+"compressorAttack",
+"compressorRelease",
+"compressorMakeup",
+"chorusSpeed",
+"chorusDepth",
 "cabinet",
 "quality"
     });
@@ -97,6 +118,13 @@ size_t quality{2};
         else if constexpr (ParamId == Id::tremoloSpeed) return tremoloSpeed;
         else if constexpr (ParamId == Id::tremoloIntensity) return tremoloIntensity;
         else if constexpr (ParamId == Id::tremoloOrganic) return tremoloOrganic;
+        else if constexpr (ParamId == Id::compressorThreshold) return compressorThreshold;
+        else if constexpr (ParamId == Id::compressorRatio) return compressorRatio;
+        else if constexpr (ParamId == Id::compressorAttack) return compressorAttack;
+        else if constexpr (ParamId == Id::compressorRelease) return compressorRelease;
+        else if constexpr (ParamId == Id::compressorMakeup) return compressorMakeup;
+        else if constexpr (ParamId == Id::chorusSpeed) return chorusSpeed;
+        else if constexpr (ParamId == Id::chorusDepth) return chorusDepth;
         else if constexpr (ParamId == Id::cabinet) return cabinet;
         else if constexpr (ParamId == Id::quality) return quality;
 
@@ -138,6 +166,20 @@ break;
  case Id::tremoloIntensity: if (!isEqual(get<Id::tremoloIntensity>(), value)) {get<Id::tremoloIntensity>() = value;m_modified = true;}
 break;
  case Id::tremoloOrganic: if (!isEqual(get<Id::tremoloOrganic>(), value)) {get<Id::tremoloOrganic>() = value;m_modified = true;}
+break;
+ case Id::compressorThreshold: if (!isEqual(get<Id::compressorThreshold>(), value)) {get<Id::compressorThreshold>() = value;m_modified = true;}
+break;
+ case Id::compressorRatio: if (!isEqual(get<Id::compressorRatio>(), value)) {get<Id::compressorRatio>() = value;m_modified = true;}
+break;
+ case Id::compressorAttack: if (!isEqual(get<Id::compressorAttack>(), value)) {get<Id::compressorAttack>() = value;m_modified = true;}
+break;
+ case Id::compressorRelease: if (!isEqual(get<Id::compressorRelease>(), value)) {get<Id::compressorRelease>() = value;m_modified = true;}
+break;
+ case Id::compressorMakeup: if (!isEqual(get<Id::compressorMakeup>(), value)) {get<Id::compressorMakeup>() = value;m_modified = true;}
+break;
+ case Id::chorusSpeed: if (!isEqual(get<Id::chorusSpeed>(), value)) {get<Id::chorusSpeed>() = value;m_modified = true;}
+break;
+ case Id::chorusDepth: if (!isEqual(get<Id::chorusDepth>(), value)) {get<Id::chorusDepth>() = value;m_modified = true;}
 break;
  case Id::cabinet: if (!isEqual(get<Id::cabinet>(), value)) {get<Id::cabinet>() = static_cast<size_t>(value) ;m_modified = true;}
 break;
@@ -183,20 +225,27 @@ private:
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     PatchParameters,
-        bass            , // dial
-        mid             , // dial
-        treble          , // dial
-        gain            , // dial
-        level           , // dial
-        bright          , // switch
-        reverb          , // dial
-        kick            , // switch
-        spring          , // drop
-        decay           , // dial
-        dwell           , // dial
-        tremoloSpeed    , // dial
-        tremoloIntensity, // dial
-        tremoloOrganic  , // dial
-        cabinet         , // drop
-        quality          // drop
+        bass               , // dial
+        mid                , // dial
+        treble             , // dial
+        gain               , // dial
+        level              , // dial
+        bright             , // switch
+        reverb             , // dial
+        kick               , // switch
+        spring             , // drop
+        decay              , // dial
+        dwell              , // dial
+        tremoloSpeed       , // dial
+        tremoloIntensity   , // dial
+        tremoloOrganic     , // dial
+        compressorThreshold, // dial
+        compressorRatio    , // dial
+        compressorAttack   , // dial
+        compressorRelease  , // dial
+        compressorMakeup   , // dial
+        chorusSpeed        , // dial
+        chorusDepth        , // dial
+        cabinet            , // drop
+        quality             // drop
 )

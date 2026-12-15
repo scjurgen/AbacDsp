@@ -429,6 +429,160 @@ TEST(TwinAmpTest, VolumeIsThePotFromOneAndAHalfToTenAndBeyond)
     EXPECT_FLOAT_EQ(TwinAmp::potForGain(10.0f), 1.0f);
 }
 
+namespace
+{
+double rmsOf(const std::vector<float>& x, const size_t from = 0)
+{
+    double sum = 0.0;
+    for (size_t i = from; i < x.size(); ++i)
+    {
+        sum += static_cast<double>(x[i]) * static_cast<double>(x[i]);
+    }
+    return std::sqrt(sum / static_cast<double>(x.size() - from));
+}
+
+struct Compressor
+{
+    float threshold{0.0f};
+    float ratio{1.0f};
+    float attack{20.0f};
+    float release{100.0f};
+    float makeup{0.0f};
+};
+
+[[nodiscard]] std::vector<float> runCompressor(const std::vector<float>& in, const Compressor& c)
+{
+    TwinAmp amp{kFs};
+    amp.setReverb(0.0f);
+    amp.setCompressorThreshold(c.threshold);
+    amp.setCompressorRatio(c.ratio);
+    amp.setCompressorAttack(c.attack);
+    amp.setCompressorRelease(c.release);
+    amp.setCompressorMakeup(c.makeup);
+    amp.reset();
+    std::vector<float> out(in.size());
+    amp.processBlock(in, out);
+    return out;
+}
+
+struct StereoRun
+{
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+[[nodiscard]] StereoRun runChorus(const std::vector<float>& in, const float speed, const float depth)
+{
+    TwinAmp amp{kFs};
+    amp.setReverb(0.0f);
+    amp.setChorusSpeed(speed);
+    amp.setChorusDepth(depth);
+    amp.reset();
+    StereoRun out;
+    for (const float x : in)
+    {
+        const auto [l, r] = amp.stepStereo(x);
+        out.left.push_back(l);
+        out.right.push_back(r);
+    }
+    return out;
+}
+}
+
+TEST(TwinAmpTest, CompressorAtRatioOneLeavesTheAmpUntouched)
+{
+    const auto in = chord(kSecond, 0.25);
+    const auto plain = runCompressor(in, Compressor{});
+    EXPECT_EQ(runCompressor(in, Compressor{-60.0f, 1.0f, 5.0f, 1000.0f, 0.0f}), plain);
+    EXPECT_EQ(run(in, Knobs{}), plain);
+}
+
+TEST(TwinAmpTest, CompressorLowersTheLevelAboveItsThreshold)
+{
+    const auto in = chord(2 * kSecond, 0.25);
+    const double plain = rmsOf(runCompressor(in, Compressor{}), kSecond);
+    const double squeezed = rmsOf(runCompressor(in, Compressor{-40.0f, 10.0f, 20.0f, 100.0f, 0.0f}), kSecond);
+    EXPECT_LT(toDb(squeezed / plain), -3.0);
+}
+
+TEST(TwinAmpTest, MakeupIsAGainInFrontOfThePreamp)
+{
+    const auto in = chord(kSecond, 0.1);
+    const float gain = std::pow(10.0f, 12.0f / 20.0f);
+    std::vector<float> louder(in.size());
+    std::ranges::transform(in, louder.begin(), [gain](const float v) { return v * gain; });
+    EXPECT_EQ(runCompressor(in, Compressor{0.0f, 1.0f, 20.0f, 100.0f, 12.0f}), runCompressor(louder, Compressor{}));
+}
+
+TEST(TwinAmpTest, ChorusDepthZeroGivesTheAmpOnBothChannels)
+{
+    const auto in = chord(kSecond, 0.25);
+    const auto plain = run(in, Knobs{});
+    const StereoRun out = runChorus(in, 7.0f, 0.0f);
+    EXPECT_EQ(out.left, plain);
+    EXPECT_EQ(out.right, plain);
+}
+
+TEST(TwinAmpTest, ChorusWidensTheAmpAndKeepsItsLevel)
+{
+    const auto in = chord(3 * kSecond, 0.25);
+    const auto plain = run(in, Knobs{});
+    const StereoRun out = runChorus(in, 5.0f, 10.0f);
+    const double dry = rmsOf(plain, kSecond);
+    double difference = 0.0;
+    for (size_t i = kSecond; i < in.size(); ++i)
+    {
+        const double d = static_cast<double>(out.left[i]) - static_cast<double>(out.right[i]);
+        difference += d * d;
+    }
+    difference = std::sqrt(difference / static_cast<double>(in.size() - kSecond));
+    EXPECT_GT(toDb(difference / dry), -12.0);
+    for (const auto* channel : {&out.left, &out.right})
+    {
+        const double level = toDb(rmsOf(*channel, kSecond) / dry);
+        EXPECT_GT(level, -2.0);
+        EXPECT_LT(level, 4.0);
+    }
+}
+
+TEST(TwinAmpTest, TurningTheChorusDepthBackToZeroEndsInTheExactBypass)
+{
+    TwinAmp amp{kFs};
+    amp.setReverb(0.0f);
+    amp.setChorusDepth(10.0f);
+    amp.reset();
+    const auto in = chord(4 * kSecond, 0.25);
+    for (size_t i = 0; i < kSecond; ++i)
+    {
+        static_cast<void>(amp.stepStereo(in[i]));
+    }
+    amp.setChorusDepth(0.0f);
+    std::pair<float, float> last{};
+    for (size_t i = kSecond; i < in.size(); ++i)
+    {
+        last = amp.stepStereo(in[i]);
+    }
+    EXPECT_EQ(last.first, last.second);
+}
+
+TEST(TwinAmpTest, ResetClearsTheChorus)
+{
+    TwinAmp amp{kFs};
+    amp.setChorusDepth(10.0f);
+    amp.reset();
+    for (const float x : chord(kSecond / 2, 0.25))
+    {
+        static_cast<void>(amp.stepStereo(x));
+    }
+    amp.reset();
+    for (int i = 0; i < 4000; ++i)
+    {
+        const auto [l, r] = amp.stepStereo(0.0f);
+        EXPECT_EQ(l, 0.0f);
+        EXPECT_EQ(r, 0.0f);
+    }
+}
+
 TEST(JaysTwinImplTest, StereoInputIsMixedToMonoAndBothChannelsCarryTheResult)
 {
     constexpr size_t kBlock{16};

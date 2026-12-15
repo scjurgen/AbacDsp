@@ -79,13 +79,12 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             // auto generated
             // const juce::FlexItem::Margin knobMargin = juce::FlexItem::Margin(Constants::Margins::small);
             const juce::FlexItem::Margin knobMarginSmall = juce::FlexItem::Margin(Constants::Margins::medium);
-            std::vector<juce::Rectangle<int>> areas(5);
-            const auto rowHeight = area.getHeight() / 11;
+            std::vector<juce::Rectangle<int>> areas(4);
+            const auto rowHeight = area.getHeight() / 9;
             areas[0] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
             areas[1] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
             areas[2] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
-            areas[3] = area.removeFromTop(rowHeight * 2).reduced(Constants::Margins::small);
-            areas[4] = area.reduced(Constants::Margins::small);
+            areas[3] = area.reduced(Constants::Margins::small);
 
             {
                 juce::FlexBox box;
@@ -99,13 +98,11 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                                   .withHeight(Constants::Text::labelHeight)
                                   .withAlignSelf(juce::FlexItem::AlignSelf::center)
                                   .withMargin(knobMarginSmall));
-                box.performLayout(areas[0].toFloat());
-            }
-            {
-                juce::FlexBox box;
-                box.flexWrap = juce::FlexBox::Wrap::noWrap;
-                box.flexDirection = juce::FlexBox::Direction::row;
-                box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
+                box.items.add(juce::FlexItem(divider1Divider)
+                                  .withFlex(0)
+                                  .withWidth(3.0f)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(brightSwitch)
                                   .withWidth(Constants::Text::labelWidth)
                                   .withHeight(Constants::Text::labelHeight)
@@ -114,7 +111,7 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                 box.items.add(juce::FlexItem(bassDial).withFlex(1).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(midDial).withFlex(1).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(trebleDial).withFlex(1).withMargin(knobMarginSmall));
-                box.performLayout(areas[1].toFloat());
+                box.performLayout(areas[0].toFloat());
             }
             {
                 juce::FlexBox box;
@@ -139,17 +136,34 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                                   .withHeight(Constants::Text::labelHeight)
                                   .withAlignSelf(juce::FlexItem::AlignSelf::center)
                                   .withMargin(knobMarginSmall));
-                box.performLayout(areas[2].toFloat());
+                box.items.add(juce::FlexItem(divider2Divider)
+                                  .withFlex(0)
+                                  .withWidth(3.0f)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(tremoloSpeedDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(tremoloIntensityDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(tremoloOrganicDial).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[1].toFloat());
             }
             {
                 juce::FlexBox box;
                 box.flexWrap = juce::FlexBox::Wrap::noWrap;
                 box.flexDirection = juce::FlexBox::Direction::row;
                 box.justifyContent = juce::FlexBox::JustifyContent::spaceAround;
-                box.items.add(juce::FlexItem(tremoloSpeedDial).withFlex(1).withMargin(knobMarginSmall));
-                box.items.add(juce::FlexItem(tremoloIntensityDial).withFlex(1).withMargin(knobMarginSmall));
-                box.items.add(juce::FlexItem(tremoloOrganicDial).withFlex(1).withMargin(knobMarginSmall));
-                box.performLayout(areas[3].toFloat());
+                box.items.add(juce::FlexItem(compressorThresholdDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(compressorRatioDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(compressorAttackDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(compressorReleaseDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(compressorMakeupDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(divider3Divider)
+                                  .withFlex(0)
+                                  .withWidth(3.0f)
+                                  .withAlignSelf(juce::FlexItem::AlignSelf::stretch)
+                                  .withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(chorusSpeedDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(chorusDepthDial).withFlex(1).withMargin(knobMarginSmall));
+                box.performLayout(areas[2].toFloat());
             }
             {
                 juce::FlexBox box;
@@ -159,7 +173,7 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                 box.items.add(juce::FlexItem(levelMeterGauge).withWidth(400).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(cpuGauge).withWidth(150).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(spectrogramGauge).withFlex(1).withMargin(knobMarginSmall));
-                box.performLayout(areas[4].toFloat());
+                box.performLayout(areas[3].toFloat());
             }
         }
     }
@@ -237,6 +251,37 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         tremoloOrganicDial.reset(valueTreeState, "tremoloOrganic");
         tremoloOrganicDial.setLabelText(juce::String::fromUTF8("Organic"));
         tremoloOrganicDial.setTooltip(juce::String::fromUTF8("Organic (0 to 10)"));
+        addAndMakeVisible(compressorThresholdDial);
+        compressorThresholdDial.reset(valueTreeState, "compressorThreshold");
+        compressorThresholdDial.setLabelText(juce::String::fromUTF8("Threshold"));
+        compressorThresholdDial.setTooltip(juce::String::fromUTF8("Threshold (-60 to 0 dB)"));
+        addAndMakeVisible(compressorRatioDial);
+        compressorRatioDial.reset(valueTreeState, "compressorRatio");
+        compressorRatioDial.setLabelText(juce::String::fromUTF8("Ratio"));
+        compressorRatioDial.setTooltip(juce::String::fromUTF8("Ratio (1 to 20)"));
+        addAndMakeVisible(compressorAttackDial);
+        compressorAttackDial.reset(valueTreeState, "compressorAttack");
+        compressorAttackDial.setLabelText(juce::String::fromUTF8("Attack"));
+        compressorAttackDial.setTooltip(juce::String::fromUTF8("Attack (5 to 100 ms)"));
+        addAndMakeVisible(compressorReleaseDial);
+        compressorReleaseDial.reset(valueTreeState, "compressorRelease");
+        compressorReleaseDial.setLabelText(juce::String::fromUTF8("Release"));
+        compressorReleaseDial.setTooltip(juce::String::fromUTF8("Release (50 to 1000 ms)"));
+        addAndMakeVisible(compressorMakeupDial);
+        compressorMakeupDial.reset(valueTreeState, "compressorMakeup");
+        compressorMakeupDial.setLabelText(juce::String::fromUTF8("Makeup"));
+        compressorMakeupDial.setTooltip(juce::String::fromUTF8("Makeup (0 to 24 dB)"));
+        addAndMakeVisible(chorusSpeedDial);
+        chorusSpeedDial.reset(valueTreeState, "chorusSpeed");
+        chorusSpeedDial.setLabelText(juce::String::fromUTF8("Chorus Speed"));
+        chorusSpeedDial.setTooltip(juce::String::fromUTF8("Chorus Speed (0 to 10)"));
+        addAndMakeVisible(chorusDepthDial);
+        chorusDepthDial.reset(valueTreeState, "chorusDepth");
+        chorusDepthDial.setLabelText(juce::String::fromUTF8("Chorus Depth"));
+        chorusDepthDial.setTooltip(juce::String::fromUTF8("Chorus Depth (0 to 10)"));
+        addAndMakeVisible(divider1Divider);
+        addAndMakeVisible(divider2Divider);
+        addAndMakeVisible(divider3Divider);
         addAndMakeVisible(cabinetDrop);
         cabinetDrop.addItemList(valueTreeState.getParameter("cabinet")->getAllValueStrings(), 1);
         cabinetDropAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
@@ -367,9 +412,12 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             "Bass, Mid and Treble are the real Twin tone stack: the knobs interact and the middle is always scooped. "
             "Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the "
             "springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow "
-            "variation from cycle to cycle.\n\nPart of the AbacDsp project - core DSP library is MIT "
-            "licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE licence).\n\nFull third-party "
-            "license details: THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
+            "variation from cycle to cycle. A compressor sits in front of the amp, as a guitarist puts a compressor "
+            "pedal: Threshold, Ratio, Attack and Release, and Makeup, a gain after it; Ratio 1 with Makeup 0 leaves "
+            "the signal untouched. A Dimension-style chorus ends the chain and makes the output stereo: Speed and "
+            "Depth, Depth 0 is off.\n\nPart of the AbacDsp project - core DSP library is MIT licensed.\n\nBuilt with "
+            "JUCE, licensed under AGPLv3 (or a commercial JUCE licence).\n\nFull third-party license details: "
+            "THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
 
         auto* aboutComponent = new AboutWindow();
         aboutComponent->setAboutText(body);
@@ -749,6 +797,16 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     CustomRotaryDial tremoloSpeedDial{this};
     CustomRotaryDial tremoloIntensityDial{this};
     CustomRotaryDial tremoloOrganicDial{this};
+    CustomRotaryDial compressorThresholdDial{this};
+    CustomRotaryDial compressorRatioDial{this};
+    CustomRotaryDial compressorAttackDial{this};
+    CustomRotaryDial compressorReleaseDial{this};
+    CustomRotaryDial compressorMakeupDial{this};
+    CustomRotaryDial chorusSpeedDial{this};
+    CustomRotaryDial chorusDepthDial{this};
+    SectionDivider divider1Divider{};
+    SectionDivider divider2Divider{};
+    SectionDivider divider3Divider{};
     juce::ComboBox cabinetDrop{};
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> cabinetDropAttachment;
     juce::ComboBox qualityDrop{};

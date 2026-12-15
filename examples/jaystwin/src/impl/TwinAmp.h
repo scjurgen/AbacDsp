@@ -7,8 +7,10 @@
 #include <functional>
 #include <numbers>
 #include <span>
+#include <utility>
 
 #include "Diffuser/SchroederAllpass.h"
+#include "Dynamics/RmsCompressor.h"
 #include "Filters/BiquadCascade.h"
 #include "Filters/FenderToneStack.h"
 #include "Filters/HalfbandFir.h"
@@ -16,6 +18,7 @@
 #include "Filters/TwinCabinet.h"
 #include "Filters/VolumeBright.h"
 #include "Generators/TankKick.h"
+#include "Modulation/DimensionChorus.h"
 #include "Modulation/OpticalTremolo.h"
 #include "NonLinear/KorenTube.h"
 #include "NonLinear/PushPullPowerStage.h"
@@ -24,16 +27,15 @@
 #include "Reverbs/SpringReverb.h"
 
 /**
- * @brief A Fender Twin Reverb (AB763, vibrato channel) for guitar: tube stages, tone stack, bright cap, optical
- * tremolo, spring reverb with kick, 2x12 cabinet.
+ * @brief A Fender Twin Reverb (AB763, vibrato channel) for guitar: compressor, tube stages, tone stack, bright cap,
+ * optical tremolo, spring reverb with kick, 2x12 cabinet, Dimension-style chorus.
  *
- * in -> V2A -> tone stack -> volume + bright -> V2B -> tremolo -> V4B -> phase inverter + 6L6GC push-pull ->
- * cabinet -> level. V2B also feeds the reverb: dwell -> V3 driver -> diffuser -> SpringReverb (+ TankKick) -> V4A
- * recovery -> Reverb pot -> V4B grid, where it meets the dry signal ahead of the tremolo, so the tail is chopped too.
- * Everything up to the cabinet is in volts with the AB763 component values. The tremolo's place and its knob tapers
- * are chosen by listening; Intensity 0 leaves the signal untouched.
- * Quality High runs the wet path at the host rate, Econ at half the rate, Off skips it. Both tanks are built by the
- * constructor, so a switch allocates nothing. Real-time safe except the constructor.
+ * in -> compressor + makeup -> V2A -> tone stack -> volume + bright -> V2B -> tremolo -> V4B -> phase inverter +
+ * 6L6GC push-pull -> cabinet -> level -> chorus (stereo). V2B also feeds the reverb: dwell -> V3 driver -> diffuser ->
+ * SpringReverb (+ TankKick) -> V4A recovery -> Reverb pot -> V4B grid, where it meets the dry signal ahead of the
+ * tremolo. Everything up to the cabinet is in volts with the AB763 component values. Ratio 1 with makeup 0 dB, Tremolo
+ * Intensity 0 and Chorus Depth 0 leave the signal untouched. Quality High runs the wet path at the host rate, Econ at
+ * half the rate, Off skips it. Real-time safe except the constructor.
  */
 class TwinAmp
 {
@@ -77,6 +79,13 @@ class TwinAmp
     static constexpr std::array<float, kDiffuserStages> kDiffuserGains{0.75f, 0.75f, 0.625f, 0.625f};
     static constexpr float kDiffuserStretch{2.0f};
 
+    static constexpr float kMaxCompressorRatio{20.0f};
+    static constexpr float kChorusMinHz{0.1f};
+    static constexpr float kChorusMaxHz{4.0f};
+    static constexpr float kChorusMaxDepthMs{3.0f};
+    /// Below this smoothed depth the chorus is switched off, so turning Depth to 0 ends in the exact bypass.
+    static constexpr float kChorusOffMs{1e-3f};
+
     /// The driver's largest swing on the transformer's primary, and the full jolt of a kick against it.
     static constexpr float kDriverSwingVolts{361.0f};
     static constexpr float kKickOverDrive{10.0f};
@@ -110,6 +119,8 @@ class TwinAmp
         , m_interpolator{AbacDsp::designHalfband<kHalfbandTaps>(kHalfbandAttenuationDb)}
         , m_kick{sampleRate}
         , m_tremolo{sampleRate}
+        , m_compressor{sampleRate}
+        , m_chorus{sampleRate}
     {
         for (auto* smoother : smoothers())
         {
@@ -145,6 +156,13 @@ class TwinAmp
         setTremoloSpeed(5.0f);
         setTremoloIntensity(0.0f);
         setTremoloOrganic(0.0f);
+        setCompressorThreshold(0.0f);
+        setCompressorRatio(1.0f);
+        setCompressorAttack(20.0f);
+        setCompressorRelease(100.0f);
+        setCompressorMakeup(0.0f);
+        setChorusSpeed(5.0f);
+        setChorusDepth(0.0f);
         reset();
     }
 
@@ -239,6 +257,45 @@ class TwinAmp
         return AbacDsp::OpticalTremolo::kMinRateHz * std::pow(ratio, knob(value));
     }
 
+    void setCompressorThreshold(const float db) noexcept
+    {
+        m_compThreshold.setTarget(std::clamp(db, -60.0f, 0.0f));
+    }
+
+    /// Ratio 1 to kMaxCompressorRatio, smoothed as its reciprocal: the gain change in dB is linear in it.
+    void setCompressorRatio(const float ratio) noexcept
+    {
+        m_compInverseRatio.setTarget(1.0f / std::clamp(ratio, 1.0f, kMaxCompressorRatio));
+    }
+
+    void setCompressorAttack(const float milliseconds) noexcept
+    {
+        m_compressor.setAttackMs(milliseconds);
+    }
+
+    void setCompressorRelease(const float milliseconds) noexcept
+    {
+        m_compressor.setReleaseMs(milliseconds);
+    }
+
+    /// Gain behind the compressor in dB: how hard the compressed signal hits the preamp.
+    void setCompressorMakeup(const float db) noexcept
+    {
+        m_compMakeup.setTarget(std::pow(10.0f, std::clamp(db, 0.0f, 24.0f) / 20.0f));
+    }
+
+    /// Chorus speed knob 0 to 10: geometric between kChorusMinHz and kChorusMaxHz.
+    void setChorusSpeed(const float value) noexcept
+    {
+        m_chorus.setSpeedHz(kChorusMinHz * std::pow(kChorusMaxHz / kChorusMinHz, knob(value)));
+    }
+
+    /// Chorus depth knob 0 to 10: 0 is off, 10 swings each tap by kChorusMaxDepthMs.
+    void setChorusDepth(const float value) noexcept
+    {
+        m_chorusDepth.setTarget(knob(value) * kChorusMaxDepthMs);
+    }
+
     /// A rising edge kicks the tank once; holding the switch or releasing it does nothing.
     void setKick(const bool pressed) noexcept
     {
@@ -286,6 +343,10 @@ class TwinAmp
         m_bright.reset();
         m_cabinet.reset();
         m_tremolo.reset();
+        m_compressor.setThresholdDb(m_compThreshold.getCurrent());
+        m_compressor.setRatio(1.0f / m_compInverseRatio.getCurrent());
+        m_compressor.reset();
+        m_chorus.reset();
         m_inverterHighpass.reset();
         resetWet();
         m_stages.v2a.reset();
@@ -298,7 +359,10 @@ class TwinAmp
     [[nodiscard]] float step(const float in) noexcept
     {
         advanceDesign();
-        const float v2a = m_stages.v2a.step(in * kInputVolts);
+        m_compressor.setThresholdDb(m_compThreshold.next());
+        m_compressor.setRatio(1.0f / m_compInverseRatio.next());
+        const float compressed = m_compressor.step(in) * m_compMakeup.next();
+        const float v2a = m_stages.v2a.step(compressed * kInputVolts);
         const float wiper = m_bright.step(m_toneStack.step(v2a)) * volumeForTravel(m_gain.getCurrent());
         const float v2b = m_stages.v2b.step(wiper);
         const float dwell = m_dwell.next();
@@ -314,6 +378,15 @@ class TwinAmp
         const float grid = m_inverterHighpass.step(v4b * m_inverterDivider);
         const float secondary = m_stages.power.step(grid);
         return m_cabinet.step(secondary) * m_level.next() * m_outputGains[m_cabinetType];
+    }
+
+    /// The amp followed by the chorus: {left, right}.
+    [[nodiscard]] std::pair<float, float> stepStereo(const float in) noexcept
+    {
+        const float mono = step(in);
+        const float depth = m_chorusDepth.next();
+        m_chorus.setDepthMs(depth < kChorusOffMs ? 0.0f : depth);
+        return m_chorus.step(mono);
     }
 
     void processBlock(const std::span<const float> in, const std::span<float> out) noexcept
@@ -621,9 +694,10 @@ class TwinAmp
         return std::clamp(value, 0.0f, 10.0f) / 10.0f;
     }
 
-    [[nodiscard]] std::array<AbacDsp::OnePoleSmoother*, 8> smoothers() noexcept
+    [[nodiscard]] std::array<AbacDsp::OnePoleSmoother*, 12> smoothers() noexcept
     {
-        return {&m_bass, &m_mid, &m_treble, &m_gain, &m_level, &m_brightAmount, &m_reverb, &m_dwell};
+        return {&m_bass,         &m_mid,    &m_treble,         &m_gain,        &m_level,       &m_brightAmount,
+                &m_reverb,       &m_dwell,  &m_compThreshold,  &m_compInverseRatio, &m_compMakeup, &m_chorusDepth};
     }
 
     void design() noexcept
@@ -674,6 +748,10 @@ class TwinAmp
     AbacDsp::OnePoleSmoother m_brightAmount;
     AbacDsp::OnePoleSmoother m_reverb;
     AbacDsp::OnePoleSmoother m_dwell;
+    AbacDsp::OnePoleSmoother m_compThreshold;
+    AbacDsp::OnePoleSmoother m_compInverseRatio;
+    AbacDsp::OnePoleSmoother m_compMakeup;
+    AbacDsp::OnePoleSmoother m_chorusDepth;
 
     AbacDsp::FenderToneStack m_toneStack;
     AbacDsp::VolumeBright m_bright;
@@ -688,6 +766,8 @@ class TwinAmp
     AbacDsp::HalfbandInterpolator<kHalfbandTaps> m_interpolator;
     AbacDsp::TankKick m_kick;
     AbacDsp::OpticalTremolo m_tremolo;
+    AbacDsp::RmsCompressor m_compressor;
+    AbacDsp::DimensionChorus m_chorus;
     AbacDsp::BiquadCascade<AbacDsp::kTwinCabinetSections> m_cabinet;
 
     size_t m_springType{0};

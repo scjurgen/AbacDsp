@@ -17,6 +17,7 @@ generates or overwrites it.
 | Dronesequencer            | Instrument | x   |         |                             | Karplus-Strong string ensemble, Ornstein-Uhlenbeck excitation drift, ADS envelope, biquad, FDN reverb                           |
 | Groover                   | Effect     |     | x       |                             | sample-based drum kit playback (GrooveKit/GrooveDrumPlayer)                                                                     |
 | Guisandbox                | Effect     |     |         | widget sandbox              | none (passthrough, UI-only)                                                                                                     |
+| Jaystwin                  | Effect     |     |         |                             | Twin Reverb amp: Koren triode/pentode tube stages, tone stack, spring reverb, optical tremolo, 2x12 cabinet, compressor, chorus  |
 | Looper                    | Effect     |     | x       | slice/loop clock displays  | transient slicing (FFT-based), beat/click sequencer, loop recorder, MIDI/pattern sequencer, sample-based drum kit for the click |
 | Maxdiffuser               | Effect     |     |         | processing-size displays   | series allpass diffuser chain, FDN reverb, pitch shifting, biquad, waveshaping distortion                                       |
 | Metronome                 | Effect     | x   | x       | beat/spectrogram displays  | beat sequencer, click generator, sample-based drum voicings, onset/timing analysis against the beat grid; Lua-scripted pattern and analysis positions |
@@ -73,6 +74,12 @@ that humans do. You can force laid back rhythms.
 UI/widget experimentation sandbox, not a real effect: audio passes through
 mostly unchanged while the controls exist to try out dial/switch/gauge
 layouts and behavior before they get used elsewhere.
+
+## Jaystwin
+A Fender Twin Reverb (AB763 blackface, vibrato channel) for guitar as a standalone application: tube
+stages with the amp's component values, the interacting tone stack with bright switch, a spring reverb
+with a kick switch, an optical tremolo that also chops the reverb tail, two 2x12 cabinet models, a compressor
+in front and a Dimension-style stereo chorus at the end.
 
 ## Looper
 Records audio, quantizes the loop to whole bars, slices it, and plays the

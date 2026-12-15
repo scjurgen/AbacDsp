@@ -3,7 +3,8 @@
   "plugintype": "AmplifierPlugin",
   "description": [
     "A Fender Twin Reverb (AB763 blackface, vibrato channel) for guitar: its three preamp triodes, the tone stack, the bright switch, the phase inverter and the four 6L6GC power tubes with the amp's feedback, the spring reverb with its driver and recovery tubes, and a 2x12 open-back cabinet, with an optical tremolo (lamp and photocell) after the dry signal and the reverb return meet, so it chops the reverb tail too.\n",
-    "Bass, Mid and Treble are the real Twin tone stack: the knobs interact and the middle is always scooped. Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle."
+    "Bass, Mid and Treble are the real Twin tone stack: the knobs interact and the middle is always scooped. Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle.",
+    "A compressor sits in front of the amp, as a guitarist puts a compressor pedal: Threshold, Ratio, Attack and Release, and Makeup, a gain after it; Ratio 1 with Makeup 0 leaves the signal untouched. A Dimension-style chorus ends the chain and makes the output stereo: Speed and Depth, Depth 0 is off."
   ],
   "patches": true,
   "ports-control":
@@ -22,6 +23,16 @@
     {"short": "TSPD", "type": "dial", "display": "Speed", "symbol": "tremoloSpeed", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
     {"short": "TINT", "type": "dial", "display": "Intensity", "symbol": "tremoloIntensity", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
     {"short": "TORG", "type": "dial", "display": "Organic", "symbol": "tremoloOrganic", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "CTHR", "type": "dial", "display": "Threshold", "symbol": "compressorThreshold", "default": 0, "range": [-60, 0, 0.1, 1, false], "precision": 1, "unit": "dB"},
+    {"short": "CRAT", "type": "dial", "display": "Ratio", "symbol": "compressorRatio", "default": 1, "range": [1, 20, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "CATK", "type": "dial", "display": "Attack", "symbol": "compressorAttack", "default": 20, "range": [5, 100, 0.1, 0.41, false], "precision": 1, "unit": "ms"},
+    {"short": "CREL", "type": "dial", "display": "Release", "symbol": "compressorRelease", "default": 100, "range": [50, 1000, 1, 0.41, false], "precision": 0, "unit": "ms"},
+    {"short": "CMKP", "type": "dial", "display": "Makeup", "symbol": "compressorMakeup", "default": 0, "range": [0, 24, 0.1, 1, false], "precision": 1, "unit": "dB"},
+    {"short": "CSPD", "type": "dial", "display": "Chorus Speed", "symbol": "chorusSpeed", "default": 5, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "CDEP", "type": "dial", "display": "Chorus Depth", "symbol": "chorusDepth", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "DIV1", "type": "divider", "display": "Divider", "symbol": "divider1"},
+    {"short": "DIV2", "type": "divider", "display": "Divider", "symbol": "divider2"},
+    {"short": "DIV3", "type": "divider", "display": "Divider", "symbol": "divider3"},
     {"short": "CAB", "type": "drop", "display": "Cabinet", "symbol": "cabinet", "default": 0, "signed": false, "listitems": ["Jensen", "Bludotone"]},
     {"short": "QLT", "type": "drop", "display": "Reverb quality", "symbol": "quality", "default": 2, "signed": false, "listitems": ["Off", "Econ", "High"]},
     {"short": "CPU", "type": "gauge", "gaugetype": "cpuload", "display": "CPU", "symbol": "cpu", "default": 0, "range": [0, 100, 0.1, 1, false], "precision": 1, "unit": "%"},
@@ -31,8 +42,8 @@
   "layout": {
     "WINDOW_WIDTH": "900",
     "WINDOW_HEIGHT": "700",
-    "type": "=5",
-    "composition": "R=(2:2:2:2:3) A1=(GAIN, LEVL, CAB) A2=(BRT, BASS, MID, TRB) A3=(REV, DCY, DWL, SPR, QLT, KICK) A4=(TSPD, TINT, TORG) A5=(LVL*400, CPU*150, FFT)"
+    "type": "=4",
+    "composition": "R=(2:2:2:3) A1=(GAIN, LEVL, CAB, DIV1, BRT, BASS, MID, TRB) A2=(REV, DCY, DWL, SPR, QLT, KICK, DIV2, TSPD, TINT, TORG) A3=(CTHR, CRAT, CATK, CREL, CMKP, DIV3, CSPD, CDEP) A4=(LVL*400, CPU*150, FFT)"
   },
   "CPP":
   {

@@ -54,6 +54,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.addParameterListener("tremoloSpeed", this);
         m_parameters.addParameterListener("tremoloIntensity", this);
         m_parameters.addParameterListener("tremoloOrganic", this);
+        m_parameters.addParameterListener("compressorThreshold", this);
+        m_parameters.addParameterListener("compressorRatio", this);
+        m_parameters.addParameterListener("compressorAttack", this);
+        m_parameters.addParameterListener("compressorRelease", this);
+        m_parameters.addParameterListener("compressorMakeup", this);
+        m_parameters.addParameterListener("chorusSpeed", this);
+        m_parameters.addParameterListener("chorusDepth", this);
         m_parameters.addParameterListener("cabinet", this);
         m_parameters.addParameterListener("quality", this);
 
@@ -75,6 +82,13 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.removeParameterListener("tremoloSpeed", this);
         m_parameters.removeParameterListener("tremoloIntensity", this);
         m_parameters.removeParameterListener("tremoloOrganic", this);
+        m_parameters.removeParameterListener("compressorThreshold", this);
+        m_parameters.removeParameterListener("compressorRatio", this);
+        m_parameters.removeParameterListener("compressorAttack", this);
+        m_parameters.removeParameterListener("compressorRelease", this);
+        m_parameters.removeParameterListener("compressorMakeup", this);
+        m_parameters.removeParameterListener("chorusSpeed", this);
+        m_parameters.removeParameterListener("chorusDepth", this);
         m_parameters.removeParameterListener("cabinet", this);
         m_parameters.removeParameterListener("quality", this);
     }
@@ -317,6 +331,41 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("compressorThreshold", 1), juce::String::fromUTF8("Threshold"),
+            juce::NormalisableRange<float>(-60, 0, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " dB"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("compressorRatio", 1), juce::String::fromUTF8("Ratio"),
+            juce::NormalisableRange<float>(1, 20, 0.1, 1, false), 1,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("compressorAttack", 1), juce::String::fromUTF8("Attack"),
+            juce::NormalisableRange<float>(5, 100, 0.1, 0.41, false), 20,
+            juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("compressorRelease", 1), juce::String::fromUTF8("Release"),
+            juce::NormalisableRange<float>(50, 1000, 1, 0.41, false), 100,
+            juce::AudioParameterFloatAttributes{}.withLabel("ms").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 0) + " ms"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("compressorMakeup", 1), juce::String::fromUTF8("Makeup"),
+            juce::NormalisableRange<float>(0, 24, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("dB").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " dB"; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("chorusSpeed", 1), juce::String::fromUTF8("Chorus Speed"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 5,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("chorusDepth", 1), juce::String::fromUTF8("Chorus Depth"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID("cabinet", 1), juce::String::fromUTF8("Cabinet"),
             juce::StringArray{juce::String::fromUTF8("Jensen"), juce::String::fromUTF8("Bludotone")}, 0));
@@ -422,6 +471,48 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
              {
                  p.pluginRunner->setTremoloOrganic(v);
                  p.m_fileIo.updateParameter(PatchParameters::Id::tremoloOrganic, v);
+             }},
+            {"compressorThreshold",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setCompressorThreshold(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::compressorThreshold, v);
+             }},
+            {"compressorRatio",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setCompressorRatio(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::compressorRatio, v);
+             }},
+            {"compressorAttack",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setCompressorAttack(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::compressorAttack, v);
+             }},
+            {"compressorRelease",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setCompressorRelease(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::compressorRelease, v);
+             }},
+            {"compressorMakeup",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setCompressorMakeup(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::compressorMakeup, v);
+             }},
+            {"chorusSpeed",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setChorusSpeed(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::chorusSpeed, v);
+             }},
+            {"chorusDepth",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setChorusDepth(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::chorusDepth, v);
              }},
             {"cabinet",
              [](AudioPluginAudioProcessor& p, const float v)
@@ -546,6 +637,48 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         {
             const auto& range = m_parameters.getParameterRange("tremoloOrganic");
             float normalized = range.convertTo0to1(static_cast<float>(params.tremoloOrganic));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("compressorThreshold"))
+        {
+            const auto& range = m_parameters.getParameterRange("compressorThreshold");
+            float normalized = range.convertTo0to1(static_cast<float>(params.compressorThreshold));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("compressorRatio"))
+        {
+            const auto& range = m_parameters.getParameterRange("compressorRatio");
+            float normalized = range.convertTo0to1(static_cast<float>(params.compressorRatio));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("compressorAttack"))
+        {
+            const auto& range = m_parameters.getParameterRange("compressorAttack");
+            float normalized = range.convertTo0to1(static_cast<float>(params.compressorAttack));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("compressorRelease"))
+        {
+            const auto& range = m_parameters.getParameterRange("compressorRelease");
+            float normalized = range.convertTo0to1(static_cast<float>(params.compressorRelease));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("compressorMakeup"))
+        {
+            const auto& range = m_parameters.getParameterRange("compressorMakeup");
+            float normalized = range.convertTo0to1(static_cast<float>(params.compressorMakeup));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("chorusSpeed"))
+        {
+            const auto& range = m_parameters.getParameterRange("chorusSpeed");
+            float normalized = range.convertTo0to1(static_cast<float>(params.chorusSpeed));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("chorusDepth"))
+        {
+            const auto& range = m_parameters.getParameterRange("chorusDepth");
+            float normalized = range.convertTo0to1(static_cast<float>(params.chorusDepth));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("cabinet"))

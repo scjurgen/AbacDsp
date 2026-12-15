@@ -81,6 +81,41 @@ class JaysTwinImpl final : public EffectBase
         m_amp.setTremoloOrganic(value);
     }
 
+    void setCompressorThreshold(const float db)
+    {
+        m_amp.setCompressorThreshold(db);
+    }
+
+    void setCompressorRatio(const float ratio)
+    {
+        m_amp.setCompressorRatio(ratio);
+    }
+
+    void setCompressorAttack(const float milliseconds)
+    {
+        m_amp.setCompressorAttack(milliseconds);
+    }
+
+    void setCompressorRelease(const float milliseconds)
+    {
+        m_amp.setCompressorRelease(milliseconds);
+    }
+
+    void setCompressorMakeup(const float db)
+    {
+        m_amp.setCompressorMakeup(db);
+    }
+
+    void setChorusSpeed(const float value)
+    {
+        m_amp.setChorusSpeed(value);
+    }
+
+    void setChorusDepth(const float value)
+    {
+        m_amp.setChorusDepth(value);
+    }
+
     void setKick(const bool pressed)
     {
         m_amp.setKick(pressed);
@@ -100,9 +135,9 @@ class JaysTwinImpl final : public EffectBase
     {
         for (size_t i = 0; i < BlockSize; ++i)
         {
-            const float sample = m_amp.step(0.5f * (in(i, 0) + in(i, 1)));
-            out(i, 0) = sample;
-            out(i, 1) = sample;
+            const auto [left, right] = m_amp.stepStereo(0.5f * (in(i, 0) + in(i, 1)));
+            out(i, 0) = left;
+            out(i, 1) = right;
         }
     }
 

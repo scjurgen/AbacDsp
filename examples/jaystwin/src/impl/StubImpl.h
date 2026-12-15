@@ -73,6 +73,34 @@ class StubImpl final : public EffectBase
     {
         m_tremoloOrganic = value;
     }
+    void setCompressorThreshold(const float value)
+    {
+        m_compressorThreshold = std::pow(10.f, value / 20.f);
+    }
+    void setCompressorRatio(const float value)
+    {
+        m_compressorRatio = value;
+    }
+    void setCompressorAttack(const float value)
+    {
+        m_compressorAttack = value;
+    }
+    void setCompressorRelease(const float value)
+    {
+        m_compressorRelease = value;
+    }
+    void setCompressorMakeup(const float value)
+    {
+        m_compressorMakeup = std::pow(10.f, value / 20.f);
+    }
+    void setChorusSpeed(const float value)
+    {
+        m_chorusSpeed = value;
+    }
+    void setChorusDepth(const float value)
+    {
+        m_chorusDepth = value;
+    }
     void setCabinet(const size_t value)
     {
         m_cabinet = value;
@@ -106,6 +134,13 @@ class StubImpl final : public EffectBase
     float m_tremoloSpeed{};
     float m_tremoloIntensity{};
     float m_tremoloOrganic{};
+    float m_compressorThreshold{};
+    float m_compressorRatio{};
+    float m_compressorAttack{};
+    float m_compressorRelease{};
+    float m_compressorMakeup{};
+    float m_chorusSpeed{};
+    float m_chorusDepth{};
     size_t m_cabinet{};
     size_t m_quality{};
 };
