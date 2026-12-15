@@ -103,7 +103,8 @@ class OpticalTremolo
         m_wasLit = false;
     }
 
-    [[nodiscard]] float step(const float in) noexcept
+    /// Advances one sample and returns the gain: one tremolo can modulate several signals.
+    [[nodiscard]] float nextGain() noexcept
     {
         advanceDrift();
         const float lfo = std::sin(m_phase);
@@ -114,7 +115,12 @@ class OpticalTremolo
             m_phase -= twoPi;
         }
         chaseTarget(lfo);
-        return in * interpolate(m_gain, m_db);
+        return interpolate(m_gain, m_db);
+    }
+
+    [[nodiscard]] float step(const float in) noexcept
+    {
+        return in * nextGain();
     }
 
     void process(const std::span<float> block) noexcept

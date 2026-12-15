@@ -275,4 +275,21 @@ TEST(OpticalTremoloTest, ProcessMatchesStepSampleBySample)
     processed.process(block);
     EXPECT_EQ(block, expected);
 }
+
+TEST(OpticalTremoloTest, NextGainIsTheGainOfStep)
+{
+    OpticalTremolo viaStep{kSampleRate};
+    OpticalTremolo viaGain{kSampleRate};
+    for (OpticalTremolo* tremolo : {&viaStep, &viaGain})
+    {
+        tremolo->setRate(6.f);
+        tremolo->setIntensity(0.8f);
+        tremolo->setOrganic(0.5f);
+    }
+    for (size_t i = 0; i < 2 * static_cast<size_t>(kSampleRate); ++i)
+    {
+        const float input = 0.7f - 0.3f * static_cast<float>(i % 5);
+        ASSERT_EQ(viaStep.step(input), input * viaGain.nextGain()) << i;
+    }
+}
 }
