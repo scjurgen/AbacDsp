@@ -10,6 +10,9 @@ template <size_t BlockSize>
 class JaysTwinImpl final : public EffectBase
 {
   public:
+    /// The tone knobs are bipolar (-5 to +5); the amp's pots run 0 to 10.
+    static constexpr float kToneCentre{5.0f};
+
     explicit JaysTwinImpl(const float sampleRate)
         : EffectBase(sampleRate)
         , m_amp(sampleRate)
@@ -18,17 +21,17 @@ class JaysTwinImpl final : public EffectBase
 
     void setBass(const float value)
     {
-        m_amp.setBass(value);
+        m_amp.setBass(value + kToneCentre);
     }
 
     void setMid(const float value)
     {
-        m_amp.setMid(value);
+        m_amp.setMid(value + kToneCentre);
     }
 
     void setTreble(const float value)
     {
-        m_amp.setTreble(value);
+        m_amp.setTreble(value + kToneCentre);
     }
 
     void setGain(const float value)

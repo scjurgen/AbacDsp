@@ -269,17 +269,17 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID("bass", 1), juce::String::fromUTF8("Bass"),
-            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 5,
+            juce::NormalisableRange<float>(-5, 5, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID("mid", 1), juce::String::fromUTF8("Mid"),
-            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 5,
+            juce::NormalisableRange<float>(-5, 5, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
             juce::ParameterID("treble", 1), juce::String::fromUTF8("Treble"),
-            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 5,
+            juce::NormalisableRange<float>(-5, 5, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(

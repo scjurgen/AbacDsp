@@ -195,15 +195,15 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         addAndMakeVisible(bassDial);
         bassDial.reset(valueTreeState, "bass");
         bassDial.setLabelText(juce::String::fromUTF8("Bass"));
-        bassDial.setTooltip(juce::String::fromUTF8("Bass (0 to 10)"));
+        bassDial.setTooltip(juce::String::fromUTF8("Bass (-5 to 5)"));
         addAndMakeVisible(midDial);
         midDial.reset(valueTreeState, "mid");
         midDial.setLabelText(juce::String::fromUTF8("Mid"));
-        midDial.setTooltip(juce::String::fromUTF8("Mid (0 to 10)"));
+        midDial.setTooltip(juce::String::fromUTF8("Mid (-5 to 5)"));
         addAndMakeVisible(trebleDial);
         trebleDial.reset(valueTreeState, "treble");
         trebleDial.setLabelText(juce::String::fromUTF8("Treble"));
-        trebleDial.setTooltip(juce::String::fromUTF8("Treble (0 to 10)"));
+        trebleDial.setTooltip(juce::String::fromUTF8("Treble (-5 to 5)"));
         addAndMakeVisible(gainDial);
         gainDial.reset(valueTreeState, "gain");
         gainDial.setLabelText(juce::String::fromUTF8("Gain"));
@@ -409,15 +409,15 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             "stack, the bright switch, the phase inverter and the four 6L6GC power tubes with the amp's feedback, the "
             "spring reverb with its driver and recovery tubes, and a 2x12 open-back cabinet, with an optical tremolo "
             "(lamp and photocell) after the dry signal and the reverb return meet, so it chops the reverb tail too.  "
-            "Bass, Mid and Treble are the real Twin tone stack: the knobs interact and the middle is always scooped. "
-            "Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the "
-            "springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow "
-            "variation from cycle to cycle. A compressor sits in front of the amp, as a guitarist puts a compressor "
-            "pedal: Threshold, Ratio, Attack and Release, and Makeup, a gain after it; Ratio 1 with Makeup 0 leaves "
-            "the signal untouched. A Dimension-style chorus ends the chain and makes the output stereo: Speed and "
-            "Depth, Depth 0 is off.\n\nPart of the AbacDsp project - core DSP library is MIT licensed.\n\nBuilt with "
-            "JUCE, licensed under AGPLv3 (or a commercial JUCE licence).\n\nFull third-party license details: "
-            "THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
+            "Bass, Mid and Treble are the real Twin tone stack (bipolar here: 0 is the pot at noon, the Twin's 5): the "
+            "knobs interact and the middle is always scooped. Gain is the amp's volume knob and goes up to eleven. "
+            "Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 "
+            "Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle. A compressor sits in front "
+            "of the amp, as a guitarist puts a compressor pedal: Threshold, Ratio, Attack and Release, and Makeup, a "
+            "gain after it; Ratio 1 with Makeup 0 leaves the signal untouched. A Dimension-style chorus ends the chain "
+            "and makes the output stereo: Speed and Depth, Depth 0 is off.\n\nPart of the AbacDsp project - core DSP "
+            "library is MIT licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE "
+            "licence).\n\nFull third-party license details: THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
 
         auto* aboutComponent = new AboutWindow();
         aboutComponent->setAboutText(body);

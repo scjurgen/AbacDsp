@@ -37,9 +37,9 @@ struct PatchParameters
         cabinet            , // drop
         quality             // drop
     };
-float bass{5.0f};
-float mid{5.0f};
-float treble{5.0f};
+float bass{0.0f};
+float mid{0.0f};
+float treble{0.0f};
 float gain{3.0f};
 float level{0.0f};
 bool bright{false};

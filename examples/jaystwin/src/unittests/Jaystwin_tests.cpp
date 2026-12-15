@@ -609,3 +609,31 @@ TEST(JaysTwinImplTest, StereoInputIsMixedToMonoAndBothChannelsCarryTheResult)
         }
     }
 }
+
+TEST(JaysTwinImplTest, ToneKnobsAreBipolarAroundTheAmpsNoon)
+{
+    constexpr size_t kBlock{16};
+    JaysTwinImpl<kBlock> impl{kFs};
+    TwinAmp reference{kFs};
+    impl.setBass(-5.0f);
+    impl.setMid(0.0f);
+    impl.setTreble(5.0f);
+    reference.setBass(0.0f);
+    reference.setMid(5.0f);
+    reference.setTreble(10.0f);
+    AbacDsp::AudioBuffer<2, kBlock> in;
+    AbacDsp::AudioBuffer<2, kBlock> out;
+    for (size_t block = 0; block < 100; ++block)
+    {
+        for (size_t i = 0; i < kBlock; ++i)
+        {
+            in(i, 0) = 0.2f * std::sin(0.03f * static_cast<float>(block * kBlock + i));
+            in(i, 1) = in(i, 0);
+        }
+        impl.processBlock(in, out);
+        for (size_t i = 0; i < kBlock; ++i)
+        {
+            EXPECT_EQ(out(i, 0), reference.step(in(i, 0)));
+        }
+    }
+}

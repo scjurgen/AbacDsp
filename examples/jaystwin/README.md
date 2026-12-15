@@ -29,7 +29,7 @@ leave the signal bit-identical. The input is mixed to mono; only the chorus make
 | 1 | Level | -30 to 12 dB | output level after the cabinet |
 | 1 | Cabinet | Jensen, Bludotone | 2x12 with Jensen-type speakers, or a Bludotone open-back with Austin Speaker Works speakers |
 | 1 | Bright | switch | bright cap across the volume pot: a treble lift that is strong at low volume and gone at full volume |
-| 1 | Bass, Mid, Treble | 0 to 10 | the Twin's tone stack; the knobs interact and the middle is always scooped |
+| 1 | Bass, Mid, Treble | -5 to 5 | the Twin's tone stack, 0 is the pot at noon (5 on the amp); the knobs interact and the middle is always scooped |
 | 2 | Reverb | 0 to 10 | reverb return level |
 | 2 | Decay | 1.2 to 4 s | decay of the tank at low frequencies |
 | 2 | Dwell | -24 to 12 dB | level into the tank's driver tube |
