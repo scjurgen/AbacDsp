@@ -9,9 +9,10 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -DNDEBUG")
 endif()
 
-include_directories(../../src/includes)
+include_directories(../../src/includes ../../examples/jaystwin/src ../../examples/jaystwin/src/impl)
 
 add_executable(TremoloExplore TremoloExplore.cpp)
+add_executable(StereoTankExplore StereoTankExplore.cpp)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)

@@ -62,6 +62,10 @@ class TwinSide : private TwinCircuit
             smoother->setSampleRate(sampleRate);
             smoother->setTimeMs(kSmoothingMs);
         }
+        if (voicing == SideVoicing::Individual)
+        {
+            m_tankScale = 1.0f + (side == AbacDsp::TwinCabinetSide::Left ? -kTankSpread : kTankSpread);
+        }
         for (size_t i = 0; i < AbacDsp::kTwinCabinetTypes; ++i)
         {
             const auto type = static_cast<AbacDsp::TwinCabinetType>(i);
@@ -71,9 +75,9 @@ class TwinSide : private TwinCircuit
         }
         AbacDsp::setTwinCabinet(m_cabinet, m_cabinetDesigns[m_cabinetType]);
         m_econTrim = std::pow(10.0f, kEconTrimDb / 20.0f);
-        m_spring.setTank(springType(m_springType, kHighSections));
+        m_spring.setTank(springType(m_springType, kHighSections, m_tankScale));
         m_spring.setDecay(springDecay(m_decaySeconds));
-        m_econSpring.setTank(springType(m_springType, kEconSections));
+        m_econSpring.setTank(springType(m_springType, kEconSections, m_tankScale));
         m_econSpring.setDecay(springDecay(m_decaySeconds));
         setLevel(0.0f);
         setReverb(2.0f);
@@ -99,8 +103,8 @@ class TwinSide : private TwinCircuit
         if (clamped != m_springType)
         {
             m_springType = clamped;
-            m_spring.setTank(springType(clamped, kHighSections));
-            m_econSpring.setTank(springType(clamped, kEconSections));
+            m_spring.setTank(springType(clamped, kHighSections, m_tankScale));
+            m_econSpring.setTank(springType(clamped, kEconSections, m_tankScale));
             clearDiffuser();
         }
     }
@@ -296,6 +300,7 @@ class TwinSide : private TwinCircuit
     AbacDsp::HalfbandInterpolator<kHalfbandTaps> m_interpolator;
     AbacDsp::TankKick m_kick;
     AbacDsp::BiquadCascade<AbacDsp::kTwinCabinetSections> m_cabinet;
+    float m_tankScale{1.0f};
     size_t m_springType{0};
     size_t m_cabinetType{0};
     float m_decaySeconds{3.4f};

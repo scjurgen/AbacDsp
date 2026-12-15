@@ -198,6 +198,28 @@ The mean of both sides stays within 0.3 dB of the fit.
 The worst values sit on the flanks of the narrowest notches (the Bludotone's at 115 Hz and 6.8 kHz), where a small
 frequency shift is a large level change.
 
+## Stereo spring tanks
+
+Each side of the stereo amp has its own spring tank (`TwinSide`), fed by its own side of the chorus. With the chorus off
+both sides would get the same signal, and two equal tanks would return the same reverb, so the springs' round trips are
+3 % shorter on the left and 3 % longer on the right (`kTankSpread` in `TwinCircuit.h`); the high and low sections,
+the decay and the diffuser stay as they are. `StereoTankExplore.cpp` renders the tails of both sides after a noise burst
+at Reverb 10, once with equal tanks and once with the detuned ones; `stereo_tanks.py` (numpy only) prints and plots them:
+
+![stereo tanks](jt_stereo_tanks.png)
+
+| | correlation | mean coherence 40 to 500 Hz | 500 Hz to 2 kHz | 2 to 8 kHz |
+|---|---|---|---|---|
+| one tank twice | 1.00 | 1.00 | 1.00 | 1.00 |
+| two detuned tanks | 0.02 | 0.13 | 0.12 | 0.08 |
+
+The tail of each side keeps the level of the single tank within about 1 dB (left +0.6 dB, right -0.4 dB; 0.3 dB of
+that is the cabinets). `Jaystwin_tests.cpp` of the example asserts the correlation below 0.3 and the level.
+
+To rebuild the data: `dev-scripts/dev-explore.sh documentation/JaysTwin/StereoTankExplore.cpp --example jaystwin`
+builds and runs it (give the output directory as the argument of the binary in `explore/`), then
+`.venv/bin/python stereo_tanks.py generated --chart`.
+
 ## Files
 
 | File | Purpose |
@@ -206,5 +228,6 @@ frequency shift is a large level change.
 | `derive_tonestack.py` | coefficients of the loaded tone stack (sympy) |
 | `fit_cabinet.py`, `fm3_target.py` | cabinet fit and its targets |
 | `cabinet_sides.py` | left and right speaker against the fit |
+| `StereoTankExplore.cpp`, `stereo_tanks.py` | tails and coherence of the two spring tanks |
 | `fm3_jensen.csv`, `fm3_bludotone.csv`, `yatsc_bassman_5f6a.csv` | data the tests read |
-| `tm_organic.png`, `jt_cabinets_fit.png`, `jt_cabinet_sides.png` | committed plots |
+| `tm_organic.png`, `jt_cabinets_fit.png`, `jt_cabinet_sides.png`, `jt_stereo_tanks.png` | committed plots |

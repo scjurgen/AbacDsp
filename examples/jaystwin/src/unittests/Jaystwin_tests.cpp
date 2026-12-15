@@ -4,6 +4,7 @@
 #include <functional>
 #include <gtest/gtest.h>
 #include <numbers>
+#include <random>
 #include <utility>
 #include <vector>
 
@@ -73,9 +74,10 @@ void processLeft(TwinAmp& amp, const std::span<const float> in, const std::span<
     }
 }
 
-[[nodiscard]] std::vector<float> run(const std::vector<float>& in, const Knobs& k, const float dwell = 0.0f)
+[[nodiscard]] std::vector<float> run(const std::vector<float>& in, const Knobs& k, const float dwell = 0.0f,
+                                     const SideVoicing voicing = SideVoicing::Individual)
 {
-    TwinAmp amp{kFs};
+    TwinAmp amp{kFs, voicing};
     apply(amp, k);
     amp.setDwell(dwell);
     amp.reset();
@@ -85,13 +87,14 @@ void processLeft(TwinAmp& amp, const std::span<const float> in, const std::span<
 }
 
 /// Level of the wet path in dB against the dry amp, from sample `from` on.
-[[nodiscard]] double wetDb(const std::vector<float>& in, Knobs k, const size_t from)
+[[nodiscard]] double wetDb(const std::vector<float>& in, Knobs k, const size_t from,
+                           const SideVoicing voicing = SideVoicing::Matched)
 {
     const float reverb = k.reverb;
     k.reverb = 0.0f;
-    const auto dry = run(in, k);
+    const auto dry = run(in, k, 0.0f, voicing);
     k.reverb = reverb;
-    const auto wet = run(in, k);
+    const auto wet = run(in, k, 0.0f, voicing);
     double d = 0.0;
     double w = 0.0;
     for (size_t i = from; i < in.size(); ++i)
@@ -621,6 +624,89 @@ TEST(TwinAmpTest, TurningTheChorusDepthBackToZeroLetsBothSidesConverge)
         }
     }
     EXPECT_LT(toDb(std::sqrt(difference / level)), -60.0);
+}
+
+namespace
+{
+struct Tails
+{
+    std::vector<float> left;
+    std::vector<float> right;
+};
+
+/// The reverb tails of both sides after a noise burst at Reverb 10, from 0.4 s after the burst for 1.5 s.
+[[nodiscard]] Tails reverbTails(const SideVoicing voicing, const size_t quality = 2)
+{
+    TwinAmp amp{kFs, voicing};
+    amp.setReverb(10.0f);
+    amp.setQuality(quality);
+    amp.reset();
+    std::mt19937 random{7};
+    std::uniform_real_distribution<float> noise{-0.3f, 0.3f};
+    const size_t burst = kSecond / 5;
+    const size_t from = burst + 2 * burst;
+    Tails tails;
+    for (size_t i = 0; i < from + 3 * kSecond / 2; ++i)
+    {
+        const auto [l, r] = amp.stepStereo(i < burst ? noise(random) : 0.0f);
+        if (i >= from)
+        {
+            tails.left.push_back(l);
+            tails.right.push_back(r);
+        }
+    }
+    return tails;
+}
+
+[[nodiscard]] double correlation(const std::vector<float>& a, const std::vector<float>& b)
+{
+    double ab = 0.0;
+    double aa = 0.0;
+    double bb = 0.0;
+    for (size_t i = 0; i < a.size(); ++i)
+    {
+        ab += static_cast<double>(a[i]) * static_cast<double>(b[i]);
+        aa += static_cast<double>(a[i]) * static_cast<double>(a[i]);
+        bb += static_cast<double>(b[i]) * static_cast<double>(b[i]);
+    }
+    return ab / std::sqrt(aa * bb);
+}
+}
+
+TEST(TwinAmpTest, TheTwoTanksAreDetunedInOppositeDirections)
+{
+    TwinAmp amp{kFs};
+    const auto leftSpring = amp.side(AbacDsp::TwinCabinetSide::Left).getSpring().tank().springs[0];
+    const auto rightSpring = amp.side(AbacDsp::TwinCabinetSide::Right).getSpring().tank().springs[0];
+    EXPECT_NEAR(leftSpring.roundTripSeconds, (1.0f - TwinAmp::kTankSpread) * 0.056f, 1e-6f);
+    EXPECT_NEAR(rightSpring.roundTripSeconds, (1.0f + TwinAmp::kTankSpread) * 0.056f, 1e-6f);
+    TwinAmp matched{kFs, SideVoicing::Matched};
+    EXPECT_EQ(matched.side(AbacDsp::TwinCabinetSide::Left).getSpring().tank().springs[0].roundTripSeconds,
+              matched.side(AbacDsp::TwinCabinetSide::Right).getSpring().tank().springs[0].roundTripSeconds);
+}
+
+TEST(TwinAmpTest, TheTwoTanksReturnDecorrelatedReverbWithinADbOfTheSingleTank)
+{
+    const Tails matched = reverbTails(SideVoicing::Matched);
+    const Tails individual = reverbTails(SideVoicing::Individual);
+    EXPECT_NEAR(correlation(matched.left, matched.right), 1.0, 1e-9);
+    EXPECT_LT(std::abs(correlation(individual.left, individual.right)), 0.3);
+    const double reference = rmsOf(matched.left);
+    EXPECT_NEAR(toDb(rmsOf(individual.left) / reference), 0.0, 1.0);
+    EXPECT_NEAR(toDb(rmsOf(individual.right) / reference), 0.0, 1.0);
+}
+
+TEST(TwinAmpTest, TheDetuneKeepsEconsLevelAgainstHighOnBothSides)
+{
+    const auto econAgainstHigh = [](const SideVoicing voicing, const bool left)
+    {
+        const Tails high = reverbTails(voicing, 2);
+        const Tails econ = reverbTails(voicing, 1);
+        return left ? toDb(rmsOf(econ.left) / rmsOf(high.left)) : toDb(rmsOf(econ.right) / rmsOf(high.right));
+    };
+    const double matched = econAgainstHigh(SideVoicing::Matched, true);
+    EXPECT_NEAR(econAgainstHigh(SideVoicing::Individual, true), matched, 0.3);
+    EXPECT_NEAR(econAgainstHigh(SideVoicing::Individual, false), matched, 0.3);
 }
 
 TEST(TwinAmpTest, ResetClearsTheChorus)

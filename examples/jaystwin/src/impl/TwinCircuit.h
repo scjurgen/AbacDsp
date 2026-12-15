@@ -25,6 +25,9 @@
 struct TwinCircuit
 {
     static constexpr float kSmoothingMs{20.0f};
+    /// The two sides' tanks have their spring round trips this share shorter and longer, so equal input does not give
+    /// equal reverb.
+    static constexpr float kTankSpread{0.03f};
     static constexpr size_t kDesignInterval{16};
     static constexpr float kInputVolts{1.0f};
     static constexpr float kPotAtGainZero{0.5f / 9.0f};
@@ -101,11 +104,13 @@ struct TwinCircuit
     }
 
     /// The tank of a spring type: 0 two springs, 1 three springs, 2 one spring (spread of 7 % in length, 5 % in fC).
-    [[nodiscard]] static AbacDsp::SpringReverb::Tank springType(const size_t type, const size_t sections) noexcept
+    [[nodiscard]] static AbacDsp::SpringReverb::Tank springType(const size_t type, const size_t sections,
+                                                                const float roundTripScale = 1.0f) noexcept
     {
         AbacDsp::SpringReverb::Spring first{};
         first.lowSections = sections;
         first.highSections = 0;
+        first.roundTripSeconds *= roundTripScale;
         AbacDsp::SpringReverb::Spring longer = first;
         longer.roundTripSeconds = first.roundTripSeconds * 1.07f;
         longer.transitionHz = first.transitionHz * 0.95f;
