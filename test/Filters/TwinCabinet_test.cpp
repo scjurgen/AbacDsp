@@ -211,4 +211,87 @@ TEST(TwinCabinetTest, TheFitsPutTheChainAtZeroDbThroughTheirLevel)
             << c.name;
     }
 }
+
+namespace
+{
+struct SideSpread
+{
+    double rmsDifference;
+    double worstDifference;
+    double worstMeanVersusFit;
+    double passbandDifference;
+};
+
+SideSpread measureSides(const TwinCabinetType type)
+{
+    Cabinet left;
+    setTwinCabinet(left, designTwinCabinet(type, TwinCabinetSide::Left, 48000.0f));
+    Cabinet right;
+    setTwinCabinet(right, designTwinCabinet(type, TwinCabinetSide::Right, 48000.0f));
+    const Cabinet centre = cabinetAt(type, 48000.0f);
+    SideSpread spread{};
+    double sum = 0.0;
+    size_t points = 0;
+    double passbandLeft = 0.0;
+    double passbandRight = 0.0;
+    double passbandCentre = 0.0;
+    size_t passbandPoints = 0;
+    for (double f = 35.0; f <= 8000.0; f *= 1.02)
+    {
+        const double l = cabinetDb(left, f, 48000.0);
+        const double r = cabinetDb(right, f, 48000.0);
+        const double c = cabinetDb(centre, f, 48000.0);
+        sum += (l - r) * (l - r);
+        ++points;
+        spread.worstDifference = std::max(spread.worstDifference, std::abs(l - r));
+        spread.worstMeanVersusFit = std::max(spread.worstMeanVersusFit, std::abs(0.5 * (l + r) - c));
+        if (f >= 500.0 && f <= 2000.0)
+        {
+            passbandLeft += l;
+            passbandRight += r;
+            passbandCentre += c;
+            ++passbandPoints;
+        }
+    }
+    spread.rmsDifference = std::sqrt(sum / static_cast<double>(points));
+    spread.passbandDifference = std::max(std::abs(passbandLeft - passbandCentre), std::abs(passbandRight - passbandCentre)) /
+                                static_cast<double>(passbandPoints);
+    return spread;
+}
+}
+
+TEST(TwinCabinetTest, TheTwoSidesDifferSlightly)
+{
+    for (const Case& c : kCases)
+    {
+        const SideSpread spread = measureSides(c.type);
+        EXPECT_GT(spread.rmsDifference, 0.2) << c.name;
+        EXPECT_LT(spread.rmsDifference, 0.8) << c.name;
+        EXPECT_LT(spread.worstDifference, 2.5) << c.name;
+    }
+}
+
+TEST(TwinCabinetTest, TheMeanOfBothSidesIsTheFit)
+{
+    for (const Case& c : kCases)
+    {
+        const SideSpread spread = measureSides(c.type);
+        EXPECT_LT(spread.worstMeanVersusFit, 0.3) << c.name;
+        EXPECT_LT(spread.passbandDifference, 0.02) << c.name;
+    }
+}
+
+TEST(TwinCabinetTest, TheSidesKeepTheCornersOfTheFit)
+{
+    for (const Case& c : kCases)
+    {
+        Cabinet left;
+        setTwinCabinet(left, designTwinCabinet(c.type, TwinCabinetSide::Left, 48000.0f));
+        const Cabinet centre = cabinetAt(c.type, 48000.0f);
+        for (const double f : {20.0, 30.0, 12000.0, 20000.0})
+        {
+            EXPECT_NEAR(cabinetDb(left, f, 48000.0), cabinetDb(centre, f, 48000.0), 0.5) << c.name << " " << f;
+        }
+    }
+}
 }

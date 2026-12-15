@@ -176,6 +176,28 @@ with Q at most 2), so the response falls above the data and does not boost below
 
 `test/Filters/TwinCabinet_test.cpp` reads the two CSV files and holds the compiled tables to these numbers.
 
+### Left and right speaker
+
+The amp is stereo from the output stage on, with one cabinet per side. The two sides are not copies: on the left the
+peaks and notches move down in frequency and get a little deeper, on the right they move up and get a little shallower.
+The spread is part of each fit (`frequencySpread`, `depthSpread` in `TwinCabinet.h`): 2.5 % and 8 % for the Jensen,
+1 % and 4 % for the Bludotone, whose notches are narrow and steep. Each side is then trimmed so its 500 Hz to 2 kHz
+level equals the fit's, so the stereo image stays centred; what remains is the movement of the peaks and notches.
+The mean of both sides stays within 0.3 dB of the fit.
+
+`cabinet_sides.py` (numpy only, it reads the tables and spreads from `TwinCabinet.h`) prints the difference and with
+`--chart` renders `jt_cabinet_sides.png`:
+
+![cabinet sides](jt_cabinet_sides.png)
+
+| | left minus right, rms 35 Hz to 8 kHz | worst |
+|---|---|---|
+| Jensen | 0.51 dB | 1.8 dB |
+| Bludotone | 0.64 dB | 2.3 dB |
+
+The worst values sit on the flanks of the narrowest notches (the Bludotone's at 115 Hz and 6.8 kHz), where a small
+frequency shift is a large level change.
+
 ## Files
 
 | File | Purpose |
@@ -183,5 +205,6 @@ with Q at most 2), so the response falls above the data and does not boost below
 | `generate.sh`, `TremoloExplore.cpp`, `extract_reference.py` | tremolo model against the traced figure |
 | `derive_tonestack.py` | coefficients of the loaded tone stack (sympy) |
 | `fit_cabinet.py`, `fm3_target.py` | cabinet fit and its targets |
+| `cabinet_sides.py` | left and right speaker against the fit |
 | `fm3_jensen.csv`, `fm3_bludotone.csv`, `yatsc_bassman_5f6a.csv` | data the tests read |
-| `tm_organic.png`, `jt_cabinets_fit.png` | committed plots |
+| `tm_organic.png`, `jt_cabinets_fit.png`, `jt_cabinet_sides.png` | committed plots |
