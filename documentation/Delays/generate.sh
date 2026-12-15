@@ -95,8 +95,9 @@ python3 "$PLOT" -f "$DATA_DIR/asd_slap_power.txt" -o "$STEREO/asd_slap_power.png
 
 python3 "$SPEC" \
     --panel "$DATA_DIR/asd_sweep_fixed.txt" "echo, 100 ms" \
-    --panel "$DATA_DIR/asd_sweep_longer.txt" "echo, 100 -> 400 ms at 1 s" \
-    --panel "$DATA_DIR/asd_sweep_shorter.txt" "echo, 400 -> 100 ms at 1 s" \
+    --panel "$DATA_DIR/asd_sweep_longer.txt" "echo, 100 -> 145 ms at 1 s" \
+    --panel "$DATA_DIR/asd_sweep_shorter.txt" "echo, 145 -> 100 ms at 1 s" \
+    --panel "$DATA_DIR/asd_sweep_snap.txt" "echo, 100 -> 400 ms at 1 s (snaps)" \
     -o "$STEREO/asd_sweep.png" --maxfreq 24000 --height 2.0
 
 echo "Done: PNGs in $VARI, $WOBBLE, $MULTI and $STEREO; WAVs (for listening) and .txt data in $DATA_DIR"

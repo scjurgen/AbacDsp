@@ -3,10 +3,11 @@
 Checks three classes of `src/includes/Delays/` and the `GlidingDelayLine` they share.
 
 - `GlidingDelayLine`: delay line with a 4-point Hermite read whose delay moves at most 0.25 samples
-  per sample towards its target, so a time change bends the pitch (read speed 0.75 to 1.25) and never clicks.
+  per sample towards its target, so a small time change bends the pitch (read speed 0.75 to 1.25) and never clicks.
+  A new target more than 50 ms from the previous one is taken at once (a patch load, not a knob move).
 - `SpectralRadiusStabiliser`: scales a 2x2 feedback matrix so its loop gain stays near 1.
 - `AnalogStereoDelay`: two lines, each with its own time (10 ms to 10 s), with a one-pole low-pass (tone) and a tanh in each loop. The
-  feedback is a matrix with a parallel part (L to L, R to R) and a cross part (L to R, R to L). Dry stays at full
+  feedback is a matrix with one amount per path (L to L, R to L, L to R, R to R). Dry stays at full
   level, the echoes are added by the mix knob.
 - `SlapDelay`: one delay of up to 250 ms of the mean of both speakers. The sign of the time picks the speaker, the
   spread knob lets the other speaker have some of it too, each speaker crossfades with equal power.
@@ -16,7 +17,8 @@ here. Intermediate data goes into the gitignored `../generated/`. Unit tests: `t
 
 ## Feedback matrix
 
-The matrix is {L2L, R2R, L2R, R2L} = {p, p, c, c} for parallel p and cross c. Its spectral radius (largest
+The matrix is {L2L, R2R, L2R, R2L}. The plots below use parallel p for L2L and R2R and cross c for L2R and R2L,
+which is {p, p, c, c}. Its spectral radius (largest
 eigenvalue magnitude, [Spectral radius](https://en.wikipedia.org/wiki/Spectral_radius)) is the loop gain: above 1
 the echoes grow. For a 2x2 matrix the eigenvalues follow from the trace and the determinant, so the class needs
 no complex arithmetic. A matrix with a radius below 1 is left alone. From 1 up to 1.8 it is divided by its radius.
@@ -59,7 +61,7 @@ Level after a noise burst of 0.1 s into both inputs for four settings. With 0.5 
 radius is 0.5 and the echoes die away within five seconds. Parallel 1 with cross 0 has radius 1: the tone filter
 takes the highs away repeat by repeat and the rest stays, decaying slowly. Parallel 0.9 with cross 0.9 (radius 1.8)
 and 1 with 1 (radius 2) are scaled to 1.09 and 1.11: they build up and settle at about -7 dB, where the tanh stops
-the growth. The unit test `FullFeedbackInBothPartsStaysBoundedForThirtySeconds` pins this.
+the growth. The unit test `FullFeedbackInAllFourPathsStaysBoundedForThirtySeconds` pins this.
 
 ## Slap placement
 
@@ -81,9 +83,11 @@ at every setting, so the level of uncorrelated material stays constant over the 
 
 A sine sweep from 50 Hz to 12 kHz over 4 s through the delay (dry subtracted, so only the echo shows). The top
 panel is a fixed 100 ms: one ridge for the tone, and the saturation's odd harmonics (3rd, 5th) as steeper lines
-that mirror at Nyquist; the tanh also colours the first echo, more with a louder input. The two lower panels change
-the time at 1 s from 100 to 400 ms and back. While the delay moves the tone is read slower (longer) or faster
-(shorter) than normal, which bends the ridge down or up for the 1.2 s the glide takes (300 ms at 0.25 samples per
-sample), and it returns to its place after. The speed jumps by 0.25 at the start and end of the glide, a small
-kink in the phase that shows as a faint vertical band: about -115 dB against the tone at -23 dB. The harmonics
-cross the ridge in the glide panels as the Doppler-scaled copies of the first panel.
+that mirror at Nyquist; the tanh also colours the first echo, more with a louder input. The two middle panels change
+the time at 1 s from 100 to 145 ms and back, a step within the snap distance of 50 ms. While the delay moves the tone
+is read slower (longer) or faster (shorter) than normal, which bends the ridge for the 0.18 s the glide takes (45 ms at
+0.25 samples per sample), and it returns to its place after. The speed jumps by 0.25 at the start and end of the
+glide, a small kink in the phase that shows as a faint vertical band, about 90 dB below the tone. The bottom panel
+changes the time from 100 to 400 ms: the step is beyond the snap distance, so the line takes the new time at once,
+without a glide. The read position jumps, which shows as one broadband click at 1 s; this is the price of loading
+a patch with another time without waiting for the glide (a 9.6 s time would otherwise take 36 s to arrive).

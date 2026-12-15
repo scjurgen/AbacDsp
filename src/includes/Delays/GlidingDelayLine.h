@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -17,8 +18,9 @@ namespace AbacDsp
  *
  * Call read() and then write() once per sample: read() returns the input of getDelaySamples() samples ago (at least
  * kMinDelaySamples, the shortest the interpolation can serve). The delay moves towards its target by at most
- * kMaxSlew samples per sample, so the read speed stays between 1 - kMaxSlew and 1 + kMaxSlew; a jump of d samples takes
- * d / kMaxSlew samples. The buffer is sized in the constructor.
+ * kMaxSlew samples per sample, so the read speed stays between 1 - kMaxSlew and 1 + kMaxSlew; a change of d samples
+ * takes d / kMaxSlew samples. A new target more than kSnapMs away from the previous one is taken at once instead (a
+ * patch load, not a knob move), which may click. The buffer is sized in the constructor.
  *
  * @see https://ccrma.stanford.edu/~jos/pasp/Time_Varying_Delay_Effects.html
  */
@@ -27,9 +29,11 @@ class GlidingDelayLine
   public:
     static constexpr float kMinDelaySamples{2.0f};
     static constexpr float kMaxSlew{0.25f};
+    static constexpr float kSnapMs{50.0f};
 
     GlidingDelayLine(const float sampleRate, const float maxDelaySeconds)
         : m_maxDelay{std::max(maxDelaySeconds * sampleRate, kMinDelaySamples)}
+        , m_snapSamples{0.001f * kSnapMs * sampleRate}
         , m_ringSize{std::bit_ceil(static_cast<size_t>(m_maxDelay) + kGuardSamples)}
         , m_buffer(2 * m_ringSize, 0.0f)
         , m_current{kMinDelaySamples}
@@ -37,10 +41,15 @@ class GlidingDelayLine
     {
     }
 
-    /// The target delay in samples, clamped to the range of the line.
+    /// The target delay in samples, clamped to the range of the line; a step beyond kSnapMs is taken at once.
     void setDelaySamples(const float samples) noexcept
     {
-        m_target = std::clamp(samples, kMinDelaySamples, m_maxDelay);
+        const float target = std::clamp(samples, kMinDelaySamples, m_maxDelay);
+        if (std::abs(target - m_target) > m_snapSamples)
+        {
+            m_current = target;
+        }
+        m_target = target;
     }
 
     /// Puts the delay on its target at once (no glide) and clears the line.
@@ -82,6 +91,7 @@ class GlidingDelayLine
     static constexpr size_t kGuardSamples{8};
 
     float m_maxDelay;
+    float m_snapSamples;
     size_t m_ringSize;
     std::vector<float> m_buffer;
     float m_current;

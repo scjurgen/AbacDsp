@@ -16,13 +16,13 @@ namespace AbacDsp
 /**
  * @ingroup delays
  * @brief Stereo delay with an analog character: two lines with their own times, a tone filter and a saturation in
- * the feedback loop, and a feedback matrix with a parallel part (left to left, right to right) and a cross part (left
- * to right, right to left).
+ * the feedback loop, and a feedback matrix with one amount per path (left to left, right to left, left to right,
+ * right to right).
  *
  * Output is the dry signal plus the filtered echoes times the mix; mix 0 passes the input through unchanged. The matrix
- * is stabilised (SpectralRadiusStabiliser): feedback up to 100 % in both parts is allowed and then builds up slightly,
- * bounded by the tanh at the input of each line. The time glides like tape (pitch bends, no clicks). No allocation
- * after the constructor.
+ * is stabilised (SpectralRadiusStabiliser): feedback up to 100 % in all paths is allowed and then builds up slightly,
+ * bounded by the tanh at the input of each line. A small time change glides like tape (pitch bends, no clicks), a large
+ * one is taken at once (GlidingDelayLine). No allocation after the constructor.
  *
  * @see https://en.wikipedia.org/wiki/Delay_%28audio_effect%29
  * @see https://en.wikipedia.org/wiki/Analog_delay
@@ -53,7 +53,7 @@ class AnalogStereoDelay
         setTimesMs(250.0f, 250.0f);
         setTone(1.0f);
         setMix(0.0f);
-        setFeedback(0.0f, 0.0f);
+        setFeedback(0.0f, 0.0f, 0.0f, 0.0f);
         reset();
     }
 
@@ -76,14 +76,17 @@ class AnalogStereoDelay
         m_mix.setTarget(std::clamp(mix, 0.0f, 1.0f));
     }
 
-    /// Parallel and cross feedback 0 to 1, stabilised as a matrix before they are applied.
-    void setFeedback(const float parallel, const float cross) noexcept
+    /// Feedback 0 to 1 per path (XY: the echo of line X into the input of line Y), stabilised as a matrix.
+    void setFeedback(const float leftToLeft, const float rightToLeft, const float leftToRight,
+                     const float rightToRight) noexcept
     {
-        const float p = std::clamp(parallel, 0.0f, 1.0f);
-        const float c = std::clamp(cross, 0.0f, 1.0f);
-        const auto applied = SpectralRadiusStabiliser::stabilise({p, p, c, c});
-        m_parallel.setTarget(applied[SpectralRadiusStabiliser::kL2L]);
-        m_cross.setTarget(applied[SpectralRadiusStabiliser::kL2R]);
+        const auto limit = [](const float value) { return std::clamp(value, 0.0f, 1.0f); };
+        const auto applied = SpectralRadiusStabiliser::stabilise(
+            {limit(leftToLeft), limit(rightToRight), limit(leftToRight), limit(rightToLeft)});
+        m_leftToLeft.setTarget(applied[SpectralRadiusStabiliser::kL2L]);
+        m_rightToLeft.setTarget(applied[SpectralRadiusStabiliser::kR2L]);
+        m_leftToRight.setTarget(applied[SpectralRadiusStabiliser::kL2R]);
+        m_rightToRight.setTarget(applied[SpectralRadiusStabiliser::kR2R]);
     }
 
     void reset() noexcept
@@ -107,8 +110,10 @@ class AnalogStereoDelay
     [[nodiscard]] std::pair<float, float> step(const float left, const float right) noexcept
     {
         const float toneHz = m_toneHz.next();
-        const float parallel = m_parallel.next();
-        const float cross = m_cross.next();
+        const float leftToLeft = m_leftToLeft.next();
+        const float rightToLeft = m_rightToLeft.next();
+        const float leftToRight = m_leftToRight.next();
+        const float rightToRight = m_rightToRight.next();
         const float mix = m_mix.next();
         if (std::abs(toneHz - m_appliedToneHz) > kToneUpdateHz)
         {
@@ -116,8 +121,8 @@ class AnalogStereoDelay
         }
         const float echoLeft = m_tone[0].step(m_lines[0].read());
         const float echoRight = m_tone[1].step(m_lines[1].read());
-        m_lines[0].write(saturate(left + parallel * echoLeft + cross * echoRight));
-        m_lines[1].write(saturate(right + parallel * echoRight + cross * echoLeft));
+        m_lines[0].write(saturate(left + leftToLeft * echoLeft + rightToLeft * echoRight));
+        m_lines[1].write(saturate(right + rightToRight * echoRight + leftToRight * echoLeft));
         if (mix <= 0.0f)
         {
             return {left, right};
@@ -147,9 +152,9 @@ class AnalogStereoDelay
         return std::tanh(x) + kAntiSubnormal;
     }
 
-    [[nodiscard]] std::array<OnePoleSmoother*, 4> smoothers() noexcept
+    [[nodiscard]] std::array<OnePoleSmoother*, 6> smoothers() noexcept
     {
-        return {&m_toneHz, &m_mix, &m_parallel, &m_cross};
+        return {&m_toneHz, &m_mix, &m_leftToLeft, &m_rightToLeft, &m_leftToRight, &m_rightToRight};
     }
 
     float m_sampleRate;
@@ -157,8 +162,10 @@ class AnalogStereoDelay
     std::array<Lowpass, 2> m_tone;
     OnePoleSmoother m_toneHz;
     OnePoleSmoother m_mix;
-    OnePoleSmoother m_parallel;
-    OnePoleSmoother m_cross;
+    OnePoleSmoother m_leftToLeft;
+    OnePoleSmoother m_rightToLeft;
+    OnePoleSmoother m_leftToRight;
+    OnePoleSmoother m_rightToRight;
     float m_appliedToneHz{0.0f};
 };
 

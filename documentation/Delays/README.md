@@ -8,7 +8,7 @@ involved. One subfolder per class, each with its own explore program, README and
 | `VariSpeedTapeDelay/` | wow and flutter baked into the recorded pitch, octave-based transport-speed glide, write-side aliasing across ratios with a measured SNR table |
 | `WobbleDelay/` | single-rate delay with Wow and Flutter on the read head: pitch wobble, crossing clamp, retune glide, swept-tone spectrograms |
 | `MultiTapDelay/` | whole-sample-only tap spacing |
-| `AnalogStereoDelay/` | stereo delay with parallel and cross feedback, the matrix stabiliser, the slap delay with side by sign, gliding time change |
+| `AnalogStereoDelay/` | stereo delay with four feedback paths, the matrix stabiliser, the slap delay with side by sign, gliding time change that snaps on big steps |
 
 Running `WobbleDelay` at another sample rate (oversampling, undersampling, transport speed) is
 `UpDownSampler`'s job and is documented in `../OverSampling/`.

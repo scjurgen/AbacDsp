@@ -66,10 +66,10 @@ TEST(GlidingDelayLineTest, TheDelayMovesAtMostTheSlewPerSampleAndEndsOnTheTarget
     GlidingDelayLine line{kSampleRate, 1.0f};
     line.setDelaySamples(100.0f);
     line.reset();
-    line.setDelaySamples(20000.0f);
+    line.setDelaySamples(2000.0f);
     float previous = line.getDelaySamples();
     size_t steps = 0;
-    while (line.getDelaySamples() < 20000.0f)
+    while (line.getDelaySamples() < 2000.0f)
     {
         static_cast<void>(line.read());
         line.write(0.0f);
@@ -77,14 +77,14 @@ TEST(GlidingDelayLineTest, TheDelayMovesAtMostTheSlewPerSampleAndEndsOnTheTarget
         previous = line.getDelaySamples();
         ASSERT_LT(++steps, 100000u);
     }
-    EXPECT_EQ(line.getDelaySamples(), 20000.0f);
-    EXPECT_NEAR(static_cast<double>(steps), 19900.0 / GlidingDelayLine::kMaxSlew, 5.0);
+    EXPECT_EQ(line.getDelaySamples(), 2000.0f);
+    EXPECT_NEAR(static_cast<double>(steps), 1900.0 / GlidingDelayLine::kMaxSlew, 5.0);
 }
 
 TEST(GlidingDelayLineTest, ShorteningAlsoGlidesWithoutAJump)
 {
     GlidingDelayLine line{kSampleRate, 1.0f};
-    line.setDelaySamples(5000.0f);
+    line.setDelaySamples(2000.0f);
     line.reset();
     line.setDelaySamples(100.0f);
     float previous = line.getDelaySamples();
@@ -95,6 +95,44 @@ TEST(GlidingDelayLineTest, ShorteningAlsoGlidesWithoutAJump)
         EXPECT_GE(line.getDelaySamples() - previous, -GlidingDelayLine::kMaxSlew - 1e-3f);
         previous = line.getDelaySamples();
     }
+}
+
+TEST(GlidingDelayLineTest, AStepBeyondTheSnapDistanceIsTakenAtOnce)
+{
+    GlidingDelayLine line{kSampleRate, 1.0f};
+    line.setDelaySamples(100.0f);
+    line.reset();
+    constexpr float kSnapSamples{0.001f * GlidingDelayLine::kSnapMs * kSampleRate};
+    line.setDelaySamples(100.0f + kSnapSamples + 1.0f);
+    EXPECT_EQ(line.getDelaySamples(), 100.0f + kSnapSamples + 1.0f);
+    line.setDelaySamples(100.0f);
+    EXPECT_EQ(line.getDelaySamples(), 100.0f);
+}
+
+TEST(GlidingDelayLineTest, AStepWithinTheSnapDistanceStillGlides)
+{
+    GlidingDelayLine line{kSampleRate, 1.0f};
+    line.setDelaySamples(100.0f);
+    line.reset();
+    constexpr float kSnapSamples{0.001f * GlidingDelayLine::kSnapMs * kSampleRate};
+    line.setDelaySamples(100.0f + kSnapSamples - 1.0f);
+    EXPECT_EQ(line.getDelaySamples(), 100.0f);
+    static_cast<void>(line.read());
+    EXPECT_NEAR(line.getDelaySamples(), 100.0f + GlidingDelayLine::kMaxSlew, 1e-4f);
+}
+
+TEST(GlidingDelayLineTest, ASnapKeepsTheContentOfTheLine)
+{
+    GlidingDelayLine line{kSampleRate, 1.0f};
+    line.setDelaySamples(100.0f);
+    line.reset();
+    for (size_t i = 0; i < 6000; ++i)
+    {
+        static_cast<void>(line.read());
+        line.write(i == 3000 ? 1.0f : 0.0f);
+    }
+    line.setDelaySamples(3000.0f);
+    EXPECT_NEAR(line.read(), 1.0f, 1e-6f);
 }
 
 TEST(GlidingDelayLineTest, TheDelayIsClampedToTheRangeOfTheLine)

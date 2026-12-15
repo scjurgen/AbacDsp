@@ -93,7 +93,7 @@ void writeStabiliser(std::ofstream& out)
     delay.setTimesMs(leftMs, rightMs);
     delay.setTone(tone);
     delay.setMix(1.0f);
-    delay.setFeedback(parallel, cross);
+    delay.setFeedback(parallel, cross, cross, parallel);
     delay.reset();
     return delay;
 }
@@ -295,7 +295,8 @@ int main(int argc, char* argv[])
     writeSlapImpulses(slap);
     writeSlapPower(power);
     writeSweep(outDir, "fixed", 100.0f, 100.0f);
-    writeSweep(outDir, "longer", 100.0f, 400.0f);
-    writeSweep(outDir, "shorter", 400.0f, 100.0f);
+    writeSweep(outDir, "longer", 100.0f, 145.0f);
+    writeSweep(outDir, "shorter", 145.0f, 100.0f);
+    writeSweep(outDir, "snap", 100.0f, 400.0f);
     std::cout << "AnalogStereoDelayExplore: wrote plot data and spectrogram grids into " << outDir << std::endl;
 }
