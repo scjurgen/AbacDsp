@@ -3,23 +3,29 @@
 A Fender Twin Reverb (AB763 blackface, vibrato channel) for guitar as a standalone application: the three
 preamp triodes, the tone stack, the bright switch, the phase inverter and the four 6L6GC power tubes with the
 amp's feedback, the spring reverb with its driver and recovery tubes, an optical tremolo and a 2x12 open-back
-cabinet. A compressor sits in front of the amp and a Dimension-style chorus ends the chain and makes the output
-stereo. The tube stages work in volts with the component values of the AB763; the DSP is in
+cabinet. A compressor sits in front of the amp. The amp is stereo: a mono preamp feeds a Dimension-style chorus, and
+each speaker has its own spring tank, power stage and cabinet variant. A stereo delay and a slap delay follow the
+speakers. The tube stages work in volts with the component values of the AB763; the DSP is in
 `src/impl/TwinAmp.h`, the plugin shell is generated from `JuceStandaloneGenerator/blueprints/jaystwin.json`.
 
 ## Signal flow
 
 ```
-in -> compressor -> V2A -> tone stack -> volume + bright -> V2B -> tremolo -> V4B -> phase inverter + 6L6GC
-                                                                |                 ^
-                                                                +-> dwell -> V3 driver -> diffuser -> spring tank
-                                                                                          -> V4A -> Reverb pot
-   -> cabinet -> level -> chorus -> left, right
+in (mixed to mono) -> compressor -> V2A -> tone stack -> volume + bright -> V2B -> chorus -> left, right
+
+each side (left and right):
+signal -> dwell -> V3 driver -> diffuser -> spring tank -> V4A -> Reverb pot -> wet
+(signal + wet) x tremolo gain -> V4B -> phase inverter + 6L6GC -> cabinet -> level
+
+left, right -> stereo delay -> slap delay -> out
 ```
 
 The reverb return meets the dry signal ahead of the tremolo, so the tremolo chops the reverb tail too, as the
-amp does. Reverb 0 is the dry amp. Compressor Ratio 1 with Makeup 0, Tremolo Intensity 0 and Chorus Depth 0
-leave the signal bit-identical. The input is mixed to mono; only the chorus makes the output stereo.
+amp does; one tremolo gain multiplies both sides. Reverb 0 is the dry amp. Compressor Ratio 1 with Makeup 0,
+Tremolo Intensity 0, Chorus Depth 0 and Mix 0 of both delays leave the signal untouched. The input is mixed to mono.
+The chorus gives the two sides different signals ahead of the power stages. With Depth 0 both sides get the same
+signal and still differ slightly: the two cabinets are variants of the chosen model and the two spring tanks are
+detuned by 3 % in opposite directions, so the reverb is not the same twice.
 
 ## Controls
 
@@ -45,9 +51,17 @@ leave the signal bit-identical. The input is mixed to mono; only the chorus make
 | 3 | Makeup | 0 to 24 dB | gain behind the compressor, ahead of the preamp: how hard the signal drives it |
 | 3 | Chorus Speed | 0 to 10 | 0.1 to 4 Hz, geometric |
 | 3 | Chorus Depth | 0 to 10 | swing of the two delays up to 3 ms; 0 is off |
-| 4 | Level meter, CPU, spectrogram | | displays |
+| 4 | Slap Time | -250 to 250 ms | one echo of the mean of both speakers; positive puts it on the right speaker, negative on the left |
+| 4 | Slap Mix | 0 to 10 | equal-power crossfade between the speaker and the echo; 0 is off |
+| 4 | Slap Spread | 0 to 10 | 10 puts the echo on the chosen speaker only, 0 gives both the same echo (a mono slap) |
+| 4 | Delay Left, Delay Right | 10 ms to 10 s | the time of each side, on a logarithmic knob; a change moves like tape, the pitch bends |
+| 4 | Delay Tone | 0 to 10 | low-pass in the loop, 1.5 to 12 kHz |
+| 4 | Delay Mix | 0 to 10 | the echoes are added to the full dry signal; 0 is off |
+| 4 | Delay Parallel, Delay Cross | 0 to 10 | feedback of each side to itself and to the other side; both at 10 build up until the saturation holds them |
+| 5 | Level meter, CPU, spectrogram | | displays |
 
-The rows are in sections separated by a vertical line: levels and tone, reverb and tremolo, compressor and chorus.
+The rows are in sections separated by a vertical line: levels and tone, reverb and tremolo, compressor and chorus,
+slap and stereo delay.
 
 Named patches are in the Settings menu.
 
@@ -58,15 +72,23 @@ Named patches are in the Settings menu.
 - Tubes: Koren's triode and pentode equations with grid coupling (`NonLinear/`), spring tank: dispersive allpass
   cascades with a spectral delay filter loop (`Reverbs/SpringReverb.h`).
 - Cabinets: eight biquads each, fitted to smoothed magnitude curves of four Fractal FM3 cabinet impulse responses
-  (`Filters/TwinCabinet.h`).
+  (`Filters/TwinCabinet.h`). The left and right speaker are variants of the fit: the frequency and depth of its peaks
+  differ by a few percent (0.5 to 0.6 dB rms between the sides), the mean of both stays on the fit.
+- Spring tanks: one per side, the left with 3 % shorter and the right with 3 % longer spring round trips; the two
+  returns are decorrelated (coherence about 0.1) at the level of a single tank.
 - Compressor: RMS detector (20 ms) with a 6 dB soft knee and peak-follower ballistics (`Dynamics/RmsCompressor.h`).
 - Chorus: two slowly moving delays at 9 and 14 ms, one inverted into the right channel, high-passed at 200 Hz and
   added to the dry signal, after the Roland Dimension D (`Modulation/DimensionChorus.h`); the real unit has four mode
   buttons, here Speed and Depth are free.
+- Stereo delay: two lines of 10 ms to 10 s with their own times, a low-pass and a tanh in each loop, and a feedback
+  matrix of a parallel and a cross part whose spectral radius is kept near 1 (`Delays/AnalogStereoDelay.h`,
+  `Delays/SpectralRadiusStabiliser.h`). Slap: one echo of up to 250 ms placed on a speaker by the sign of its time
+  (`Delays/SlapDelay.h`). Time changes of both glide at tape speed (`Delays/GlidingDelayLine.h`).
 - Tremolo: lamp and photocell state machine fitted to the measured envelope of a Twin Reverb
   (`Modulation/OpticalTremolo.h`).
 
-The derivations, fits and plots are in `documentation/JaysTwin/README.md`. The unit tests of the amp are in
+The derivations, fits and plots are in `documentation/JaysTwin/README.md`; the delays' plots are in
+`documentation/Delays/AnalogStereoDelay/README.md`. The unit tests of the amp are in
 `src/unittests/Jaystwin_tests.cpp`, those of the single stages in `test/Filters/`, `test/Generators/` and
 `test/Modulation/`.
 
@@ -87,6 +109,8 @@ The derivations, fits and plots are in `documentation/JaysTwin/README.md`. The u
   https://doi.org/10.1155/2011/646134
 - H. Gamper, J. Parker, V. Välimäki, "Automated calibration of a parametric spring reverb model", DAFx-11,
   https://www.dafx.de/paper-archive/2011/Papers/39_e.pdf
+- Spectral radius, https://en.wikipedia.org/wiki/Spectral_radius; Slapback echo,
+  https://en.wikipedia.org/wiki/Slapback_echo; Analog delay, https://en.wikipedia.org/wiki/Analog_delay
 - GuitMod, "Tremolo amplitude envelope, Fender '65 Twin Reverb blackface", 2016,
   https://guitmod.wordpress.com/2016/09/22/tremolo-amplitude-envelope-fender-65-twin-reverb-blackface/
 - R. Elliott, "Care and Feeding of Spring Reverb Tanks"

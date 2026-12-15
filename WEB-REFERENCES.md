@@ -62,11 +62,16 @@ Stable, broad, and worth knowing about independently of any one class.
 
 | Reference | Cited from |
 | --- | --- |
-| [Time-varying delay effects (JOS)](https://ccrma.stanford.edu/~jos/pasp/Time_Varying_Delay_Effects.html) | `FracReadHead.h`, `ModulationDelay.h`. Why a moving read head shifts pitch. |
+| [Time-varying delay effects (JOS)](https://ccrma.stanford.edu/~jos/pasp/Time_Varying_Delay_Effects.html) | `FracReadHead.h`, `GlidingDelayLine.h`, `ModulationDelay.h`. Why a moving read head shifts pitch. |
 | [Vibrato simulation (JOS)](https://ccrma.stanford.edu/~jos/pasp/Vibrato_Simulation.html) | `BlockProcVibrato.h` |
 | [Dispersion (JOS)](https://ccrma.stanford.edu/~jos/pasp/Dispersion.html) | `DispersionDelay.h`, allpass-induced frequency-dependent delay |
 | [Wow and flutter](https://en.wikipedia.org/wiki/Wow_and_flutter) | `VariSpeedTapeDelay.h`, `Flutter.h`, `Wow.h` |
 | [Chorus effect](https://en.wikipedia.org/wiki/Chorus_effect) | `DimensionChorus.h` |
+| [Delay (audio effect)](https://en.wikipedia.org/wiki/Delay_%28audio_effect%29) | `AnalogStereoDelay.h` |
+| [Analog delay](https://en.wikipedia.org/wiki/Analog_delay) | `AnalogStereoDelay.h`. Tone-filtered, saturating feedback loop |
+| [Slapback echo](https://en.wikipedia.org/wiki/Slapback_echo) | `SlapDelay.h` |
+| [Spectral radius](https://en.wikipedia.org/wiki/Spectral_radius) | `SpectralRadiusStabiliser.h`. The loop gain of a feedback matrix |
+| [Eigenvalue algorithm, 2x2 matrices](https://en.wikipedia.org/wiki/Eigenvalue_algorithm) | `SpectralRadiusStabiliser.h`. Closed-form eigenvalues from trace and determinant |
 | [Ring modulation](https://en.wikipedia.org/wiki/Ring_modulation) | `RingModulator.h`, `WaveTableRingModulator.h` |
 | [GuitMod, Tremolo amplitude envelope, Fender '65 Twin Reverb blackface](https://guitmod.wordpress.com/2016/09/22/tremolo-amplitude-envelope-fender-65-twin-reverb-blackface/) | `OpticalTremolo.h` (via `documentation/JaysTwin/README.md`): the measured envelope its constants are fitted to. The figure is not in this repository |
 

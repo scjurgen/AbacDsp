@@ -19,6 +19,8 @@ namespace AbacDsp
  * kMinDelaySamples, the shortest the interpolation can serve). The delay moves towards its target by at most
  * kMaxSlew samples per sample, so the read speed stays between 1 - kMaxSlew and 1 + kMaxSlew; a jump of d samples takes
  * d / kMaxSlew samples. The buffer is sized in the constructor.
+ *
+ * @see https://ccrma.stanford.edu/~jos/pasp/Time_Varying_Delay_Effects.html
  */
 class GlidingDelayLine
 {

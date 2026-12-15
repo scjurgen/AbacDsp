@@ -17,6 +17,9 @@ namespace AbacDsp
  * its radius (radius 1: endless echoes). From kDangerZone up it is divided by radius^kDangerRoot, which leaves a radius
  * slightly above 1 on purpose, so a user can push the feedback into build-up that a saturation then bounds.
  * The eigenvalues are those of a 2x2 matrix in closed form; no allocation.
+ *
+ * @see https://en.wikipedia.org/wiki/Spectral_radius
+ * @see https://en.wikipedia.org/wiki/Eigenvalue_algorithm
  */
 class SpectralRadiusStabiliser
 {

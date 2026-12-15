@@ -23,6 +23,9 @@ namespace AbacDsp
  * is stabilised (SpectralRadiusStabiliser): feedback up to 100 % in both parts is allowed and then builds up slightly,
  * bounded by the tanh at the input of each line. The time glides like tape (pitch bends, no clicks). No allocation
  * after the constructor.
+ *
+ * @see https://en.wikipedia.org/wiki/Delay_%28audio_effect%29
+ * @see https://en.wikipedia.org/wiki/Analog_delay
  */
 class AnalogStereoDelay
 {

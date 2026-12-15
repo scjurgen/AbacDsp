@@ -1,8 +1,8 @@
 # Jays Twin: models and fits
 
-Background of the Jays Twin example (`examples/jaystwin`): the optical tremolo model, the derivation of the tone stack
-and the fit of the two cabinets. The sections up to "Open" are the tremolo, "Tone stack" and "Cabinets" follow, "Files"
-lists everything in this folder.
+Background of the Jays Twin example (`examples/jaystwin`): the optical tremolo model, the derivation of the tone stack,
+the fit of the cabinets and the stereo structure of the amp. The sections up to "Open" are the tremolo, "Tone stack"
+and "Cabinets" follow, then "Stereo spring tanks" and "Stereo amp and delays"; "Files" lists everything in this folder.
 
 ## Tremolo
 
@@ -219,6 +219,22 @@ that is the cabinets). `Jaystwin_tests.cpp` of the example asserts the correlati
 To rebuild the data: `dev-scripts/dev-explore.sh documentation/JaysTwin/StereoTankExplore.cpp --example jaystwin`
 builds and runs it (give the output directory as the argument of the binary in `explore/`), then
 `.venv/bin/python stereo_tanks.py generated --chart`.
+
+## Stereo amp and delays
+
+The preamp is mono: compressor, V2A, tone stack, volume and bright, V2B. The chorus after it gives the two sides
+different signals. Each side has its own driver, spring tank, V4B, phase inverter and power tubes, cabinet and level
+(`TwinSide`); the tremolo gain is shared and multiplies both. Both sides get the same signal while the chorus is
+off and still differ by their cabinet variant and tank detune (the two sections above). After the chorus depth has
+come back to 0 the two power stages still hold different histories and converge to within -74 dB in 3 to 4 s.
+
+`SideVoicing::Matched` (the centre cabinet and an undetuned tank on both sides) reproduces the former mono amp sample
+for sample; it was used to check the refactoring to two sides and by the tests that measure the single-tank levels.
+The stereo amp costs about twice the CPU of the mono amp (9.1 % against 4.8 % of one core for a 2 s render with the
+High reverb, -O2).
+
+The stereo delay and the slap delay behind the speakers are library classes with their own folder of plots,
+`../Delays/AnalogStereoDelay/README.md`. With both delays on they add about 0.1 % of one core.
 
 ## Files
 

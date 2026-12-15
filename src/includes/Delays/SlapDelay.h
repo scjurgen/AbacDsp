@@ -21,6 +21,8 @@ namespace AbacDsp
  * other side has mix * (1 - spread): spread 0 is a mono slap (both sides alike, only the size of the time counts),
  * spread 1 puts the echo on the picked side only. Mix 0 passes both inputs through unchanged. A change of the time
  * glides (pitch bends), a change of the sign crossfades the side. No allocation after the constructor.
+ *
+ * @see https://en.wikipedia.org/wiki/Slapback_echo
  */
 class SlapDelay
 {
