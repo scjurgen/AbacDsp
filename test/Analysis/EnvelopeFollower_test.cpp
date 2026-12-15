@@ -168,6 +168,22 @@ TEST(PeakEnvelopeFollowerTest, AttackBehavior)
     EXPECT_GT(envelopeAfterHigh, lowValue);
 }
 
+TEST(PeakEnvelopeFollowerTest, ResetReturnsToSilence)
+{
+    PeakEnvelopeFollower<60> sut{kSampleRate};
+    sut.setAttackInMsecs(1.0f);
+    sut.setReleaseInMsecs(100.0f);
+    for (int i = 0; i < 100; ++i)
+    {
+        std::ignore = sut.step(0.8f);
+    }
+    ASSERT_GT(sut.getEnvelope(), 0.5f);
+
+    sut.reset();
+
+    EXPECT_EQ(sut.getEnvelope(), 0.0f);
+}
+
 TEST(PeakEnvelopeFollowerTest, ReleaseBehavior)
 {
     PeakEnvelopeFollower<60> sut{kSampleRate};

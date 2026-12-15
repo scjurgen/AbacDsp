@@ -180,6 +180,11 @@ class PeakEnvelopeFollower
         return m_envelope;
     }
 
+    void reset() noexcept
+    {
+        m_envelope = 0.f;
+    }
+
   private:
     const float m_sampleRate;
     const float m_range;

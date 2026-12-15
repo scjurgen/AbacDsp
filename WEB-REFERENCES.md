@@ -66,6 +66,7 @@ Stable, broad, and worth knowing about independently of any one class.
 | [Vibrato simulation (JOS)](https://ccrma.stanford.edu/~jos/pasp/Vibrato_Simulation.html) | `BlockProcVibrato.h` |
 | [Dispersion (JOS)](https://ccrma.stanford.edu/~jos/pasp/Dispersion.html) | `DispersionDelay.h`, allpass-induced frequency-dependent delay |
 | [Wow and flutter](https://en.wikipedia.org/wiki/Wow_and_flutter) | `VariSpeedTapeDelay.h`, `Flutter.h`, `Wow.h` |
+| [Chorus effect](https://en.wikipedia.org/wiki/Chorus_effect) | `DimensionChorus.h` |
 | [Ring modulation](https://en.wikipedia.org/wiki/Ring_modulation) | `RingModulator.h`, `WaveTableRingModulator.h` |
 | [GuitMod, Tremolo amplitude envelope, Fender '65 Twin Reverb blackface](https://guitmod.wordpress.com/2016/09/22/tremolo-amplitude-envelope-fender-65-twin-reverb-blackface/) | `OpticalTremolo.h` (via `documentation/JaysTwin/README.md`): the measured envelope its constants are fitted to. The figure is not in this repository |
 
@@ -81,6 +82,12 @@ Stable, broad, and worth knowing about independently of any one class.
 | [de Soras, Denormal numbers in floating point signal processing applications (2005)](https://ldesoras.fr/doc/articles/denormal-en.pdf) | `SpringReverb.h`, constant value addition (section 3.2.3). Personal site, snapshot in the notes below. |
 | [Hadamard matrix](https://en.wikipedia.org/wiki/Hadamard_matrix) | `HadamardFeed.h`, on why an orthogonal mix makes decay a single scalar |
 | [Interaural time difference](https://en.wikipedia.org/wiki/Interaural_time_difference) | `FdnTankSpicedBase.h`, on the 0.33 ms ceiling for stereo taps |
+
+## Dynamics
+
+| Reference | Cited from |
+| --- | --- |
+| [D. Giannoulis, M. Massberg, J. D. Reiss, "Digital dynamic range compressor design", JAES 2012 (archive.org snapshot)](https://web.archive.org/web/2022/https://www.eecs.qmul.ac.uk/~josh/documents/2012/GiannoulisMassbergReiss-dynamicrangecompression-JAES2012.pdf) | `RmsCompressor.h`: the soft-knee gain curve. The original university URL is a 404 |
 
 ## Spectral and analysis
 
