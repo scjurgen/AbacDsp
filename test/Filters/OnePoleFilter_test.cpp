@@ -195,6 +195,29 @@ TEST(DspOnePoleFilterTest, ClampKeepsStateFiniteForAllCharacteristics)
     exerciseMonoClamp<OnePoleFilterCharacteristic::AllPass>();
 }
 
+template <OnePoleFilterCharacteristic Characteristic>
+void exerciseMonoResetGivesRest()
+{
+    OnePoleFilter<Characteristic> filter{48000.f, 1000.f};
+    for (size_t i = 0; i < 100; ++i)
+    {
+        static_cast<void>(filter.step(i % 3 == 0 ? 0.9f : -0.4f));
+    }
+    filter.reset();
+    for (size_t i = 0; i < 10; ++i)
+    {
+        EXPECT_EQ(filter.step(0.0f), 0.0f);
+    }
+}
+
+TEST(DspOnePoleFilterTest, ResetGivesTheRestStateForAllCharacteristics)
+{
+    exerciseMonoResetGivesRest<OnePoleFilterCharacteristic::LowPass>();
+    exerciseMonoResetGivesRest<OnePoleFilterCharacteristic::HighPass>();
+    exerciseMonoResetGivesRest<OnePoleFilterCharacteristic::HighPassLeaky>();
+    exerciseMonoResetGivesRest<OnePoleFilterCharacteristic::AllPass>();
+}
+
 // --- Stereo version ---
 
 template <OnePoleFilterCharacteristic Characteristic>

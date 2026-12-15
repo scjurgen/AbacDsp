@@ -216,6 +216,7 @@ class OnePoleFilter : public OnePoleBase<OnePoleFilter<FilterCharacteristic, Cla
     void resetImpl() noexcept
     {
         m_v = 0.0f;
+        m_x1 = 0.0f;
     }
 
   private:
