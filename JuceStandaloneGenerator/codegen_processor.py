@@ -7,6 +7,10 @@ from blueprint import Blueprint
 def uses_lua(blueprint: Blueprint) -> bool:
     return blueprint.get("use-lua", False)
 
+# A non-Lua blueprint can still ship factory-patches/*.json (Lua blueprints always do).
+def has_factory_patches_only(blueprint: Blueprint) -> bool:
+    return blueprint.get("factory_patches", False) and not uses_lua(blueprint)
+
 # Body text for the Settings > About > License Info dialog, shared verbatim by every
 # blueprint. \n\n here is a literal two-character escape landing inside a C++ string
 # literal in the template, not a real newline - see showAboutDialog() in the Editor
@@ -416,14 +420,41 @@ def create_fileio_script_methods(blueprint: Blueprint) -> str:
 
 """
 
+# The method behind Patches/Factory/: copies the repo's factory-patches/*.json on every
+# launch of a dev build. Shared by Lua blueprints and by blueprints with "factory_patches".
+def factory_patch_sync_method(module_macro: str) -> str:
+    return f"""    // Refreshes Patches/Factory/ from the repo's factory-patches/ directory (only available
+    // in a dev build from a real checkout - {module_macro}_FACTORY_PATCHES_DIR is undefined
+    // otherwise, in which case this is a no-op and whatever is already on disk is used).
+    static void syncFactoryPatches()
+    {{
+#ifdef {module_macro}_FACTORY_PATCHES_DIR
+        const juce::File repoDir({module_macro}_FACTORY_PATCHES_DIR);
+        if (!repoDir.isDirectory())
+        {{
+            return;
+        }}
+        const juce::File targetDir = getPatchDirectory().getChildFile("Factory");
+        targetDir.createDirectory();
+        for (const auto& source : repoDir.findChildFiles(juce::File::findFiles, false, "*.json"))
+        {{
+            source.copyFileTo(targetDir.getChildFile(source.getFileName()));
+        }}
+#endif
+    }}
+
+"""
+
 # Private helpers backing create_fileio_script_methods() above: the on-disk pool
 # directory (a "<symbol>Scripts" sibling of the patch directory) and its filename
 # sanitizing/subfolder logic, copied from getPatchDirectory()/getNamedPatchFilename().
 def create_fileio_script_private(blueprint: Blueprint) -> str:
-    if not uses_lua(blueprint):
-        return ""
     module_upper = blueprint["CPP"]["MODULE_UPPER"]
     module_macro = module_upper.upper()
+    if has_factory_patches_only(blueprint):
+        return "\n" + factory_patch_sync_method(module_macro).rstrip("\n") + "\n"
+    if not uses_lua(blueprint):
+        return ""
     upper = "Script"
     # Not embedding "/*MODULE_UPPER*/" here for the templating engine to resolve:
     # substitution runs once, in CPP_JUCE_FILE_VARS order, and MODULE_UPPER (near
@@ -471,27 +502,7 @@ def create_fileio_script_private(blueprint: Blueprint) -> str:
 #endif
     }}
 
-    // Refreshes Patches/Factory/ from the repo's factory-patches/ directory (only available
-    // in a dev build from a real checkout - {module_macro}_FACTORY_PATCHES_DIR is undefined
-    // otherwise, in which case this is a no-op and whatever is already on disk is used).
-    static void syncFactoryPatches()
-    {{
-#ifdef {module_macro}_FACTORY_PATCHES_DIR
-        const juce::File repoDir({module_macro}_FACTORY_PATCHES_DIR);
-        if (!repoDir.isDirectory())
-        {{
-            return;
-        }}
-        const juce::File targetDir = getPatchDirectory().getChildFile("Factory");
-        targetDir.createDirectory();
-        for (const auto& source : repoDir.findChildFiles(juce::File::findFiles, false, "*.json"))
-        {{
-            source.copyFileTo(targetDir.getChildFile(source.getFileName()));
-        }}
-#endif
-    }}
-
-    static std::string get{upper}Filename(const std::string& name)
+{factory_patch_sync_method(module_macro)}    static std::string get{upper}Filename(const std::string& name)
     {{
         juce::StringArray segments;
         segments.addTokens(juce::String(name), "/", "");
@@ -540,6 +551,8 @@ def create_fileio_script_includes(blueprint: Blueprint) -> str:
 # sits inline mid-statement (see template), so this deliberately carries neither its own
 # leading indent nor a trailing newline - both already come from that line in the template.
 def create_fileio_script_initialize(blueprint: Blueprint) -> str:
+    if has_factory_patches_only(blueprint):
+        return "syncFactoryPatches();"
     if not uses_lua(blueprint):
         return ""
     return "syncBaseLibraryScripts();\n        syncFactoryPatches();"

@@ -54,16 +54,28 @@ detuned by 3 % in opposite directions, so the reverb is not the same twice.
 | 4 | Slap Time | -250 to 250 ms | one echo of the mean of both speakers; positive puts it on the right speaker, negative on the left |
 | 4 | Slap Mix | 0 to 10 | equal-power crossfade between the speaker and the echo; 0 is off |
 | 4 | Slap Spread | 0 to 10 | 10 puts the echo on the chosen speaker only, 0 gives both the same echo (a mono slap) |
-| 4 | Delay Left, Delay Right | 10 ms to 10 s | the time of each side, on a logarithmic knob; a change moves like tape, the pitch bends |
+| 4 | Delay Left, Delay Right | 10 ms to 10 s | the time of each side, on a logarithmic knob; a small change moves like tape (the pitch bends), a step of more than 50 ms is taken at once and may click |
 | 4 | Delay Tone | 0 to 10 | low-pass in the loop, 1.5 to 12 kHz |
 | 4 | Delay Mix | 0 to 10 | the echoes are added to the full dry signal; 0 is off |
-| 4 | Delay Parallel, Delay Cross | 0 to 10 | feedback of each side to itself and to the other side; both at 10 build up until the saturation holds them |
+| 4 | Fdbk LL, RL, LR, RR | 0 to 10 | feedback per path, the first letter is the line the echo comes from, the second the line it goes into (LR is left into right); all at 10 build up until the saturation holds them |
 | 5 | Level meter, CPU, spectrogram | | displays |
 
 The rows are in sections separated by a vertical line: levels and tone, reverb and tremolo, compressor and chorus,
 slap and stereo delay.
 
-Named patches are in the Settings menu.
+Named patches are in the Settings menu. The factory presets in `factory-patches/` all use Three springs and Dwell 6 dB
+(Reggae: Two springs, Dwell 12 dB) and their levels are matched to about the same loudness; they are copied into
+`Patches/Factory/` when a dev build from a checkout starts.
+
+| Preset | Character |
+|---|---|
+| Clean Twin | classic clean, Bright on, Jensen, a little reverb |
+| Driven Twin | Gain 8, Bludotone, more reverb |
+| Mike Stern | slightly pushed clean with the chorus (Speed 3, Depth 6) |
+| Reggae | slight drive, compressor (4:1), Two springs at full dwell, darker tone |
+| Rockabilly | slap of 110 ms on the right speaker, Mix 7, Spread 3 |
+| Ambient | compressor 10:1 for long notes, chorus, stereo delay of 750 ms and 1130 ms with feedback on all four paths, long reverb |
+| Fixed Looper | stereo delay of 600 ms (a quarter at 100 bpm, 25 % feedback) and 9600 ms (four bars, no feedback) |
 
 ## Models and checks
 
@@ -81,9 +93,10 @@ Named patches are in the Settings menu.
   added to the dry signal, after the Roland Dimension D (`Modulation/DimensionChorus.h`); the real unit has four mode
   buttons, here Speed and Depth are free.
 - Stereo delay: two lines of 10 ms to 10 s with their own times, a low-pass and a tanh in each loop, and a feedback
-  matrix of a parallel and a cross part whose spectral radius is kept near 1 (`Delays/AnalogStereoDelay.h`,
+  matrix of four feedback paths whose spectral radius is kept near 1 (`Delays/AnalogStereoDelay.h`,
   `Delays/SpectralRadiusStabiliser.h`). Slap: one echo of up to 250 ms placed on a speaker by the sign of its time
-  (`Delays/SlapDelay.h`). Time changes of both glide at tape speed (`Delays/GlidingDelayLine.h`).
+  (`Delays/SlapDelay.h`). Small time changes of both glide at tape speed, a step of more than 50 ms is taken at once
+  (`Delays/GlidingDelayLine.h`).
 - Tremolo: lamp and photocell state machine fitted to the measured envelope of a Twin Reverb
   (`Modulation/OpticalTremolo.h`).
 

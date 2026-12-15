@@ -31,7 +31,7 @@ constexpr float maxSize = 180.0f;
 
 namespace InitJuce
 {
-constexpr auto WindowWidth{900};
+constexpr auto WindowWidth{1200};
 constexpr auto WindowHeight{860};
 constexpr auto TimerHertz = 60;
 }

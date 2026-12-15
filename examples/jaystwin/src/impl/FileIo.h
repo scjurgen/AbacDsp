@@ -24,7 +24,7 @@ class FileIo
     void initialize(const std::vector<int>& patchIndex)
     {
         m_currentPatch = patchIndex;
-
+        syncFactoryPatches();
         loadPatch(patchIndex);
         m_currentParams.clearModified();
         m_isInitialized = true;
@@ -292,6 +292,27 @@ class FileIo
         }
         dir.createDirectory();
         return dir.getChildFile(fileName + ".json").getFullPathName().toStdString();
+    }
+
+
+    // Refreshes Patches/Factory/ from the repo's factory-patches/ directory (only available
+    // in a dev build from a real checkout - JAYSTWIN_FACTORY_PATCHES_DIR is undefined
+    // otherwise, in which case this is a no-op and whatever is already on disk is used).
+    static void syncFactoryPatches()
+    {
+#ifdef JAYSTWIN_FACTORY_PATCHES_DIR
+        const juce::File repoDir(JAYSTWIN_FACTORY_PATCHES_DIR);
+        if (!repoDir.isDirectory())
+        {
+            return;
+        }
+        const juce::File targetDir = getPatchDirectory().getChildFile("Factory");
+        targetDir.createDirectory();
+        for (const auto& source : repoDir.findChildFiles(juce::File::findFiles, false, "*.json"))
+        {
+            source.copyFileTo(targetDir.getChildFile(source.getFileName()));
+        }
+#endif
     }
 
 

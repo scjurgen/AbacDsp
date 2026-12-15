@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 
 #include "Audio/AudioBuffer.h"
@@ -162,16 +163,24 @@ class JaysTwinImpl final : public EffectBase
         m_delay.setMix(value / kKnobMax);
     }
 
-    void setDelayParallel(const float value)
+    void setFeedbackLeftToLeft(const float value)
     {
-        m_parallel = value / kKnobMax;
-        m_delay.setFeedback(m_parallel, m_cross);
+        setFeedbackPath(kLeftToLeft, value);
     }
 
-    void setDelayCross(const float value)
+    void setFeedbackRightToLeft(const float value)
     {
-        m_cross = value / kKnobMax;
-        m_delay.setFeedback(m_parallel, m_cross);
+        setFeedbackPath(kRightToLeft, value);
+    }
+
+    void setFeedbackLeftToRight(const float value)
+    {
+        setFeedbackPath(kLeftToRight, value);
+    }
+
+    void setFeedbackRightToRight(const float value)
+    {
+        setFeedbackPath(kRightToRight, value);
     }
 
     void setKick(const bool pressed)
@@ -202,11 +211,21 @@ class JaysTwinImpl final : public EffectBase
     }
 
   private:
+    static constexpr size_t kLeftToLeft{0};
+    static constexpr size_t kRightToLeft{1};
+    static constexpr size_t kLeftToRight{2};
+    static constexpr size_t kRightToRight{3};
+
+    void setFeedbackPath(const size_t path, const float value)
+    {
+        m_feedback[path] = value / kKnobMax;
+        m_delay.setFeedback(m_feedback[0], m_feedback[1], m_feedback[2], m_feedback[3]);
+    }
+
     TwinAmp m_amp;
     AbacDsp::AnalogStereoDelay m_delay;
     AbacDsp::SlapDelay m_slap;
     float m_delayLeftMs{AbacDsp::AnalogStereoDelay::kMinTimeMs};
     float m_delayRightMs{AbacDsp::AnalogStereoDelay::kMinTimeMs};
-    float m_parallel{0.0f};
-    float m_cross{0.0f};
+    std::array<float, 4> m_feedback{};
 };

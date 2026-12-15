@@ -845,8 +845,25 @@ void setDelayOn(JaysTwinImpl<kImplBlock>& impl)
     impl.setDelayLeft(100.0f);
     impl.setDelayRight(100.0f);
     impl.setDelayMix(10.0f);
-    impl.setDelayParallel(0.0f);
-    impl.setDelayCross(0.0f);
+}
+
+void setFeedbackPath(JaysTwinImpl<kImplBlock>& impl, const size_t path, const float value)
+{
+    switch (path)
+    {
+        case 0:
+            impl.setFeedbackLeftToLeft(value);
+            break;
+        case 1:
+            impl.setFeedbackRightToLeft(value);
+            break;
+        case 2:
+            impl.setFeedbackLeftToRight(value);
+            break;
+        default:
+            impl.setFeedbackRightToRight(value);
+            break;
+    }
 }
 }
 
@@ -859,8 +876,10 @@ TEST(JaysTwinImplTest, BothDelaysAreInvisibleAtMixZeroWhateverTheirOtherKnobs)
             impl.setDelayLeft(5000.0f);
             impl.setDelayRight(7000.0f);
             impl.setDelayTone(10.0f);
-            impl.setDelayParallel(10.0f);
-            impl.setDelayCross(10.0f);
+            for (size_t path = 0; path < 4; ++path)
+            {
+                setFeedbackPath(impl, path, 10.0f);
+            }
             impl.setSlapTime(-200.0f);
             impl.setSlapSpread(3.0f);
         });
@@ -954,19 +973,19 @@ TEST(JaysTwinImplTest, TheDelayToneKnobChangesTheEchoNotTheDrySound)
     EXPECT_GT(largestDifference(dark, bright, kDelayedSamples, 2 * kDelayedSamples), 0.001);
 }
 
-TEST(JaysTwinImplTest, TheParallelAndCrossKnobsFeedTheSecondEchoOnly)
+TEST(JaysTwinImplTest, EachFeedbackKnobFeedsTheSecondEchoOnly)
 {
     const auto none = renderImpl([](auto& impl) { setDelayOn(impl); });
-    for (const bool cross : {false, true})
+    for (size_t path = 0; path < 4; ++path)
     {
         const auto fed = renderImpl(
-            [cross](auto& impl)
+            [path](auto& impl)
             {
                 setDelayOn(impl);
-                cross ? impl.setDelayCross(8.0f) : impl.setDelayParallel(8.0f);
+                setFeedbackPath(impl, path, 8.0f);
             });
-        EXPECT_EQ(largestDifference(none, fed, 0, 2 * kDelayedSamples), 0.0) << cross;
-        EXPECT_GT(largestDifference(none, fed, 2 * kDelayedSamples, 3 * kDelayedSamples), 0.001) << cross;
+        EXPECT_EQ(largestDifference(none, fed, 0, 2 * kDelayedSamples), 0.0) << path;
+        EXPECT_GT(largestDifference(none, fed, 2 * kDelayedSamples, 3 * kDelayedSamples), 0.001) << path;
     }
 }
 

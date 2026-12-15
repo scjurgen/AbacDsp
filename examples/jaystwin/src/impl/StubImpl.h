@@ -129,13 +129,21 @@ class StubImpl final : public EffectBase
     {
         m_delayMix = value;
     }
-    void setDelayParallel(const float value)
+    void setFeedbackLeftToLeft(const float value)
     {
-        m_delayParallel = value;
+        m_feedbackLeftToLeft = value;
     }
-    void setDelayCross(const float value)
+    void setFeedbackRightToLeft(const float value)
     {
-        m_delayCross = value;
+        m_feedbackRightToLeft = value;
+    }
+    void setFeedbackLeftToRight(const float value)
+    {
+        m_feedbackLeftToRight = value;
+    }
+    void setFeedbackRightToRight(const float value)
+    {
+        m_feedbackRightToRight = value;
     }
     void setCabinet(const size_t value)
     {
@@ -184,8 +192,10 @@ class StubImpl final : public EffectBase
     float m_delayRight{};
     float m_delayTone{};
     float m_delayMix{};
-    float m_delayParallel{};
-    float m_delayCross{};
+    float m_feedbackLeftToLeft{};
+    float m_feedbackRightToLeft{};
+    float m_feedbackLeftToRight{};
+    float m_feedbackRightToRight{};
     size_t m_cabinet{};
     size_t m_quality{};
 };

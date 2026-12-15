@@ -68,8 +68,10 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.addParameterListener("delayRight", this);
         m_parameters.addParameterListener("delayTone", this);
         m_parameters.addParameterListener("delayMix", this);
-        m_parameters.addParameterListener("delayParallel", this);
-        m_parameters.addParameterListener("delayCross", this);
+        m_parameters.addParameterListener("feedbackLeftToLeft", this);
+        m_parameters.addParameterListener("feedbackRightToLeft", this);
+        m_parameters.addParameterListener("feedbackLeftToRight", this);
+        m_parameters.addParameterListener("feedbackRightToRight", this);
         m_parameters.addParameterListener("cabinet", this);
         m_parameters.addParameterListener("quality", this);
 
@@ -105,8 +107,10 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
         m_parameters.removeParameterListener("delayRight", this);
         m_parameters.removeParameterListener("delayTone", this);
         m_parameters.removeParameterListener("delayMix", this);
-        m_parameters.removeParameterListener("delayParallel", this);
-        m_parameters.removeParameterListener("delayCross", this);
+        m_parameters.removeParameterListener("feedbackLeftToLeft", this);
+        m_parameters.removeParameterListener("feedbackRightToLeft", this);
+        m_parameters.removeParameterListener("feedbackLeftToRight", this);
+        m_parameters.removeParameterListener("feedbackRightToRight", this);
         m_parameters.removeParameterListener("cabinet", this);
         m_parameters.removeParameterListener("quality", this);
     }
@@ -420,12 +424,22 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("delayParallel", 1), juce::String::fromUTF8("Delay Parallel"),
-            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 3,
+            juce::ParameterID("feedbackLeftToLeft", 1), juce::String::fromUTF8("Fdbk LL"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
         params.push_back(std::make_unique<juce::AudioParameterFloat>(
-            juce::ParameterID("delayCross", 1), juce::String::fromUTF8("Delay Cross"),
+            juce::ParameterID("feedbackRightToLeft", 1), juce::String::fromUTF8("Fdbk RL"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("feedbackLeftToRight", 1), juce::String::fromUTF8("Fdbk LR"),
+            juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
+            juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
+                [](float value, int) { return juce::String(value, 1) + " "; })));
+        params.push_back(std::make_unique<juce::AudioParameterFloat>(
+            juce::ParameterID("feedbackRightToRight", 1), juce::String::fromUTF8("Fdbk RR"),
             juce::NormalisableRange<float>(0, 10, 0.1, 1, false), 0,
             juce::AudioParameterFloatAttributes{}.withLabel("").withStringFromValueFunction(
                 [](float value, int) { return juce::String(value, 1) + " "; })));
@@ -619,17 +633,29 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
                  p.pluginRunner->setDelayMix(v);
                  p.m_fileIo.updateParameter(PatchParameters::Id::delayMix, v);
              }},
-            {"delayParallel",
+            {"feedbackLeftToLeft",
              [](AudioPluginAudioProcessor& p, const float v)
              {
-                 p.pluginRunner->setDelayParallel(v);
-                 p.m_fileIo.updateParameter(PatchParameters::Id::delayParallel, v);
+                 p.pluginRunner->setFeedbackLeftToLeft(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::feedbackLeftToLeft, v);
              }},
-            {"delayCross",
+            {"feedbackRightToLeft",
              [](AudioPluginAudioProcessor& p, const float v)
              {
-                 p.pluginRunner->setDelayCross(v);
-                 p.m_fileIo.updateParameter(PatchParameters::Id::delayCross, v);
+                 p.pluginRunner->setFeedbackRightToLeft(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::feedbackRightToLeft, v);
+             }},
+            {"feedbackLeftToRight",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setFeedbackLeftToRight(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::feedbackLeftToRight, v);
+             }},
+            {"feedbackRightToRight",
+             [](AudioPluginAudioProcessor& p, const float v)
+             {
+                 p.pluginRunner->setFeedbackRightToRight(v);
+                 p.m_fileIo.updateParameter(PatchParameters::Id::feedbackRightToRight, v);
              }},
             {"cabinet",
              [](AudioPluginAudioProcessor& p, const float v)
@@ -840,16 +866,28 @@ class AudioPluginAudioProcessor : public juce::AudioProcessor, public juce::Audi
             float normalized = range.convertTo0to1(static_cast<float>(params.delayMix));
             p->setValueNotifyingHost(normalized);
         }
-        if (auto* p = m_parameters.getParameter("delayParallel"))
+        if (auto* p = m_parameters.getParameter("feedbackLeftToLeft"))
         {
-            const auto& range = m_parameters.getParameterRange("delayParallel");
-            float normalized = range.convertTo0to1(static_cast<float>(params.delayParallel));
+            const auto& range = m_parameters.getParameterRange("feedbackLeftToLeft");
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedbackLeftToLeft));
             p->setValueNotifyingHost(normalized);
         }
-        if (auto* p = m_parameters.getParameter("delayCross"))
+        if (auto* p = m_parameters.getParameter("feedbackRightToLeft"))
         {
-            const auto& range = m_parameters.getParameterRange("delayCross");
-            float normalized = range.convertTo0to1(static_cast<float>(params.delayCross));
+            const auto& range = m_parameters.getParameterRange("feedbackRightToLeft");
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedbackRightToLeft));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("feedbackLeftToRight"))
+        {
+            const auto& range = m_parameters.getParameterRange("feedbackLeftToRight");
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedbackLeftToRight));
+            p->setValueNotifyingHost(normalized);
+        }
+        if (auto* p = m_parameters.getParameter("feedbackRightToRight"))
+        {
+            const auto& range = m_parameters.getParameterRange("feedbackRightToRight");
+            float normalized = range.convertTo0to1(static_cast<float>(params.feedbackRightToRight));
             p->setValueNotifyingHost(normalized);
         }
         if (auto* p = m_parameters.getParameter("cabinet"))

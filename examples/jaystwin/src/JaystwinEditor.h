@@ -183,8 +183,10 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
                 box.items.add(juce::FlexItem(delayRightDial).withFlex(1).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(delayToneDial).withFlex(1).withMargin(knobMarginSmall));
                 box.items.add(juce::FlexItem(delayMixDial).withFlex(1).withMargin(knobMarginSmall));
-                box.items.add(juce::FlexItem(delayParallelDial).withFlex(1).withMargin(knobMarginSmall));
-                box.items.add(juce::FlexItem(delayCrossDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(feedbackLeftToLeftDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(feedbackRightToLeftDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(feedbackLeftToRightDial).withFlex(1).withMargin(knobMarginSmall));
+                box.items.add(juce::FlexItem(feedbackRightToRightDial).withFlex(1).withMargin(knobMarginSmall));
                 box.performLayout(areas[3].toFloat());
             }
             {
@@ -329,14 +331,22 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
         delayMixDial.reset(valueTreeState, "delayMix");
         delayMixDial.setLabelText(juce::String::fromUTF8("Delay Mix"));
         delayMixDial.setTooltip(juce::String::fromUTF8("Delay Mix (0 to 10)"));
-        addAndMakeVisible(delayParallelDial);
-        delayParallelDial.reset(valueTreeState, "delayParallel");
-        delayParallelDial.setLabelText(juce::String::fromUTF8("Delay Parallel"));
-        delayParallelDial.setTooltip(juce::String::fromUTF8("Delay Parallel (0 to 10)"));
-        addAndMakeVisible(delayCrossDial);
-        delayCrossDial.reset(valueTreeState, "delayCross");
-        delayCrossDial.setLabelText(juce::String::fromUTF8("Delay Cross"));
-        delayCrossDial.setTooltip(juce::String::fromUTF8("Delay Cross (0 to 10)"));
+        addAndMakeVisible(feedbackLeftToLeftDial);
+        feedbackLeftToLeftDial.reset(valueTreeState, "feedbackLeftToLeft");
+        feedbackLeftToLeftDial.setLabelText(juce::String::fromUTF8("Fdbk LL"));
+        feedbackLeftToLeftDial.setTooltip(juce::String::fromUTF8("Fdbk LL (0 to 10)"));
+        addAndMakeVisible(feedbackRightToLeftDial);
+        feedbackRightToLeftDial.reset(valueTreeState, "feedbackRightToLeft");
+        feedbackRightToLeftDial.setLabelText(juce::String::fromUTF8("Fdbk RL"));
+        feedbackRightToLeftDial.setTooltip(juce::String::fromUTF8("Fdbk RL (0 to 10)"));
+        addAndMakeVisible(feedbackLeftToRightDial);
+        feedbackLeftToRightDial.reset(valueTreeState, "feedbackLeftToRight");
+        feedbackLeftToRightDial.setLabelText(juce::String::fromUTF8("Fdbk LR"));
+        feedbackLeftToRightDial.setTooltip(juce::String::fromUTF8("Fdbk LR (0 to 10)"));
+        addAndMakeVisible(feedbackRightToRightDial);
+        feedbackRightToRightDial.reset(valueTreeState, "feedbackRightToRight");
+        feedbackRightToRightDial.setLabelText(juce::String::fromUTF8("Fdbk RR"));
+        feedbackRightToRightDial.setTooltip(juce::String::fromUTF8("Fdbk RR (0 to 10)"));
         addAndMakeVisible(divider1Divider);
         addAndMakeVisible(divider2Divider);
         addAndMakeVisible(divider3Divider);
@@ -478,11 +488,12 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
             "spring tank: Speed and Depth, Depth 0 is off. Two delays follow the speakers. Slap is one short echo of "
             "up to 250 ms: Time is signed, positive puts it on the right speaker and negative on the left, Spread lets "
             "the other speaker have a share (0 is a mono slap), Mix crossfades with equal power. Delay is a stereo "
-            "echo with a time per side, each from 10 ms to 10 s, a tone filter and a saturation in the loop: Parallel "
-            "feeds each side back to itself, Cross feeds it to the other side, and with both at the top the echoes "
-            "build up until the saturation holds them. Mix 0 switches either delay off.\n\nPart of the AbacDsp project "
-            "- core DSP library is MIT licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE "
-            "licence).\n\nFull third-party license details: THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
+            "echo with a time per side, each from 10 ms to 10 s, a tone filter and a saturation in the loop: Four "
+            "feedback knobs set how much of each side's echo returns to each side (Fdbk LL is left into left, Fdbk RL "
+            "is right into left, and so on), and with them all at the top the echoes build up until the saturation "
+            "holds them. Mix 0 switches either delay off.\n\nPart of the AbacDsp project - core DSP library is MIT "
+            "licensed.\n\nBuilt with JUCE, licensed under AGPLv3 (or a commercial JUCE licence).\n\nFull third-party "
+            "license details: THIRD-PARTY-LICENSES.md in the AbacDsp repository.";
 
         auto* aboutComponent = new AboutWindow();
         aboutComponent->setAboutText(body);
@@ -876,8 +887,10 @@ class AudioPluginAudioProcessorEditor : public juce::AudioProcessorEditor,
     CustomRotaryDial delayRightDial{this};
     CustomRotaryDial delayToneDial{this};
     CustomRotaryDial delayMixDial{this};
-    CustomRotaryDial delayParallelDial{this};
-    CustomRotaryDial delayCrossDial{this};
+    CustomRotaryDial feedbackLeftToLeftDial{this};
+    CustomRotaryDial feedbackRightToLeftDial{this};
+    CustomRotaryDial feedbackLeftToRightDial{this};
+    CustomRotaryDial feedbackRightToRightDial{this};
     SectionDivider divider1Divider{};
     SectionDivider divider2Divider{};
     SectionDivider divider3Divider{};

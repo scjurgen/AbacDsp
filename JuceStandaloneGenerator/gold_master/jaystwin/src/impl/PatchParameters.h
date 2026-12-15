@@ -13,38 +13,40 @@ struct PatchParameters
 {
     enum class Id : int
     {
-        bass               , // dial
-        mid                , // dial
-        treble             , // dial
-        gain               , // dial
-        level              , // dial
-        bright             , // switch
-        reverb             , // dial
-        kick               , // switch
-        spring             , // drop
-        decay              , // dial
-        dwell              , // dial
-        tremoloSpeed       , // dial
-        tremoloIntensity   , // dial
-        tremoloOrganic     , // dial
-        compressorThreshold, // dial
-        compressorRatio    , // dial
-        compressorAttack   , // dial
-        compressorRelease  , // dial
-        compressorMakeup   , // dial
-        chorusSpeed        , // dial
-        chorusDepth        , // dial
-        slapTime           , // dial
-        slapMix            , // dial
-        slapSpread         , // dial
-        delayLeft          , // dial
-        delayRight         , // dial
-        delayTone          , // dial
-        delayMix           , // dial
-        delayParallel      , // dial
-        delayCross         , // dial
-        cabinet            , // drop
-        quality             // drop
+        bass                , // dial
+        mid                 , // dial
+        treble              , // dial
+        gain                , // dial
+        level               , // dial
+        bright              , // switch
+        reverb              , // dial
+        kick                , // switch
+        spring              , // drop
+        decay               , // dial
+        dwell               , // dial
+        tremoloSpeed        , // dial
+        tremoloIntensity    , // dial
+        tremoloOrganic      , // dial
+        compressorThreshold , // dial
+        compressorRatio     , // dial
+        compressorAttack    , // dial
+        compressorRelease   , // dial
+        compressorMakeup    , // dial
+        chorusSpeed         , // dial
+        chorusDepth         , // dial
+        slapTime            , // dial
+        slapMix             , // dial
+        slapSpread          , // dial
+        delayLeft           , // dial
+        delayRight          , // dial
+        delayTone           , // dial
+        delayMix            , // dial
+        feedbackLeftToLeft  , // dial
+        feedbackRightToLeft , // dial
+        feedbackLeftToRight , // dial
+        feedbackRightToRight, // dial
+        cabinet             , // drop
+        quality              // drop
     };
 float bass{0.0f};
 float mid{0.0f};
@@ -74,8 +76,10 @@ float delayLeft{320.0f};
 float delayRight{480.0f};
 float delayTone{6.0f};
 float delayMix{0.0f};
-float delayParallel{3.0f};
-float delayCross{0.0f};
+float feedbackLeftToLeft{0.0f};
+float feedbackRightToLeft{0.0f};
+float feedbackLeftToRight{0.0f};
+float feedbackRightToRight{0.0f};
 size_t cabinet{0};
 size_t quality{2};
 
@@ -109,8 +113,10 @@ size_t quality{2};
 "delayRight",
 "delayTone",
 "delayMix",
-"delayParallel",
-"delayCross",
+"feedbackLeftToLeft",
+"feedbackRightToLeft",
+"feedbackLeftToRight",
+"feedbackRightToRight",
 "cabinet",
 "quality"
     });
@@ -159,8 +165,10 @@ size_t quality{2};
         else if constexpr (ParamId == Id::delayRight) return delayRight;
         else if constexpr (ParamId == Id::delayTone) return delayTone;
         else if constexpr (ParamId == Id::delayMix) return delayMix;
-        else if constexpr (ParamId == Id::delayParallel) return delayParallel;
-        else if constexpr (ParamId == Id::delayCross) return delayCross;
+        else if constexpr (ParamId == Id::feedbackLeftToLeft) return feedbackLeftToLeft;
+        else if constexpr (ParamId == Id::feedbackRightToLeft) return feedbackRightToLeft;
+        else if constexpr (ParamId == Id::feedbackLeftToRight) return feedbackLeftToRight;
+        else if constexpr (ParamId == Id::feedbackRightToRight) return feedbackRightToRight;
         else if constexpr (ParamId == Id::cabinet) return cabinet;
         else if constexpr (ParamId == Id::quality) return quality;
 
@@ -231,9 +239,13 @@ break;
 break;
  case Id::delayMix: if (!isEqual(get<Id::delayMix>(), value)) {get<Id::delayMix>() = value;m_modified = true;}
 break;
- case Id::delayParallel: if (!isEqual(get<Id::delayParallel>(), value)) {get<Id::delayParallel>() = value;m_modified = true;}
+ case Id::feedbackLeftToLeft: if (!isEqual(get<Id::feedbackLeftToLeft>(), value)) {get<Id::feedbackLeftToLeft>() = value;m_modified = true;}
 break;
- case Id::delayCross: if (!isEqual(get<Id::delayCross>(), value)) {get<Id::delayCross>() = value;m_modified = true;}
+ case Id::feedbackRightToLeft: if (!isEqual(get<Id::feedbackRightToLeft>(), value)) {get<Id::feedbackRightToLeft>() = value;m_modified = true;}
+break;
+ case Id::feedbackLeftToRight: if (!isEqual(get<Id::feedbackLeftToRight>(), value)) {get<Id::feedbackLeftToRight>() = value;m_modified = true;}
+break;
+ case Id::feedbackRightToRight: if (!isEqual(get<Id::feedbackRightToRight>(), value)) {get<Id::feedbackRightToRight>() = value;m_modified = true;}
 break;
  case Id::cabinet: if (!isEqual(get<Id::cabinet>(), value)) {get<Id::cabinet>() = static_cast<size_t>(value) ;m_modified = true;}
 break;
@@ -279,36 +291,38 @@ private:
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     PatchParameters,
-        bass               , // dial
-        mid                , // dial
-        treble             , // dial
-        gain               , // dial
-        level              , // dial
-        bright             , // switch
-        reverb             , // dial
-        kick               , // switch
-        spring             , // drop
-        decay              , // dial
-        dwell              , // dial
-        tremoloSpeed       , // dial
-        tremoloIntensity   , // dial
-        tremoloOrganic     , // dial
-        compressorThreshold, // dial
-        compressorRatio    , // dial
-        compressorAttack   , // dial
-        compressorRelease  , // dial
-        compressorMakeup   , // dial
-        chorusSpeed        , // dial
-        chorusDepth        , // dial
-        slapTime           , // dial
-        slapMix            , // dial
-        slapSpread         , // dial
-        delayLeft          , // dial
-        delayRight         , // dial
-        delayTone          , // dial
-        delayMix           , // dial
-        delayParallel      , // dial
-        delayCross         , // dial
-        cabinet            , // drop
-        quality             // drop
+        bass                , // dial
+        mid                 , // dial
+        treble              , // dial
+        gain                , // dial
+        level               , // dial
+        bright              , // switch
+        reverb              , // dial
+        kick                , // switch
+        spring              , // drop
+        decay               , // dial
+        dwell               , // dial
+        tremoloSpeed        , // dial
+        tremoloIntensity    , // dial
+        tremoloOrganic      , // dial
+        compressorThreshold , // dial
+        compressorRatio     , // dial
+        compressorAttack    , // dial
+        compressorRelease   , // dial
+        compressorMakeup    , // dial
+        chorusSpeed         , // dial
+        chorusDepth         , // dial
+        slapTime            , // dial
+        slapMix             , // dial
+        slapSpread          , // dial
+        delayLeft           , // dial
+        delayRight          , // dial
+        delayTone           , // dial
+        delayMix            , // dial
+        feedbackLeftToLeft  , // dial
+        feedbackRightToLeft , // dial
+        feedbackLeftToRight , // dial
+        feedbackRightToRight, // dial
+        cabinet             , // drop
+        quality              // drop
 )

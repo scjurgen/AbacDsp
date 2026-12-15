@@ -18,6 +18,7 @@ python3 generate-juce-standalone.py <name>
 | `plugintype` | yes | JUCE plugin type string (e.g. `"Gain"`, `"ReverbPlugin"`, `"InstrumentPlugin"`) |
 | `description` | yes | Array of strings joined with `\n` for the about text |
 | `patches` | no | `true` enables the named-patch browser (save/load/rename dialogs, `Settings > Patches` menu) |
+| `factory_patches` | no | `true` copies the example's `factory-patches/*.json` into `Patches/Factory/` on every launch of a dev build (needs `<NAME>_FACTORY_PATCHES_DIR` in the example's CMakeLists.txt; Lua blueprints always do this) |
 | `host_transport` | no | `true` enables host-transport sync support (`HOSTTRANSPORT` template section) |
 | `midi-input` | no | `true` accepts MIDI input and hands each event to the impl with its position: `processMidiEvent(std::span<const uint8_t> bytes, int sampleOffset)`, offset in internal-rate samples from the start of the host block (replaces the untimed `processMidi`) |
 | `midi-output` | no | `true` declares MIDI output; incoming events are not passed through, the impl supplies the output via `drainMidiOutput(emit)`, calling `emit(std::span<const uint8_t> bytes, int sampleOffset)` per event after each host block |

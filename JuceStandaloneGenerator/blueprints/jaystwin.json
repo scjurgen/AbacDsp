@@ -5,9 +5,10 @@
     "A Fender Twin Reverb (AB763 blackface, vibrato channel) for guitar: its three preamp triodes, the tone stack, the bright switch, the phase inverter and the four 6L6GC power tubes with the amp's feedback, the spring reverb with its driver and recovery tubes, and a 2x12 open-back cabinet, with an optical tremolo (lamp and photocell) after the dry signal and the reverb return meet, so it chops the reverb tail too.\n",
     "Bass, Mid and Treble are the real Twin tone stack (bipolar here: 0 is the pot at noon, the Twin's 5): the knobs interact and the middle is always scooped. Gain is the amp's volume knob and goes up to eleven. Reverb 0 is the dry amp. Kick bumps the amp and the springs crash. Tremolo Speed runs from 3.7 to 11.7 Hz, Intensity 0 is off, and Organic adds a slow variation from cycle to cycle.",
     "A compressor sits in front of the amp, as a guitarist puts a compressor pedal: Threshold, Ratio, Attack and Release, and Makeup, a gain after it; Ratio 1 with Makeup 0 leaves the signal untouched. A Dimension-style chorus makes the signal stereo before the output stage, and each speaker has its own power stage, cabinet variant and spring tank: Speed and Depth, Depth 0 is off.",
-    "Two delays follow the speakers. Slap is one short echo of up to 250 ms: Time is signed, positive puts it on the right speaker and negative on the left, Spread lets the other speaker have a share (0 is a mono slap), Mix crossfades with equal power. Delay is a stereo echo with a time per side, each from 10 ms to 10 s, a tone filter and a saturation in the loop: Parallel feeds each side back to itself, Cross feeds it to the other side, and with both at the top the echoes build up until the saturation holds them. Mix 0 switches either delay off."
+    "Two delays follow the speakers. Slap is one short echo of up to 250 ms: Time is signed, positive puts it on the right speaker and negative on the left, Spread lets the other speaker have a share (0 is a mono slap), Mix crossfades with equal power. Delay is a stereo echo with a time per side, each from 10 ms to 10 s, a tone filter and a saturation in the loop: Four feedback knobs set how much of each side's echo returns to each side (Fdbk LL is left into left, Fdbk RL is right into left, and so on), and with them all at the top the echoes build up until the saturation holds them. Mix 0 switches either delay off."
   ],
   "patches": true,
+  "factory_patches": true,
   "ports-control":
   [
     {"short": "BASS", "type": "dial", "display": "Bass", "symbol": "bass", "default": 0, "range": [-5, 5, 0.1, 1, false], "precision": 1, "unit": ""},
@@ -38,8 +39,10 @@
     {"short": "DLR", "type": "dial", "display": "Delay Right", "symbol": "delayRight", "default": 480, "range": [10, 10000, 1, 0.2, false], "precision": 0, "unit": "ms"},
     {"short": "DLN", "type": "dial", "display": "Delay Tone", "symbol": "delayTone", "default": 6, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
     {"short": "DLM", "type": "dial", "display": "Delay Mix", "symbol": "delayMix", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
-    {"short": "DLP", "type": "dial", "display": "Delay Parallel", "symbol": "delayParallel", "default": 3, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
-    {"short": "DLC", "type": "dial", "display": "Delay Cross", "symbol": "delayCross", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "FLL", "type": "dial", "display": "Fdbk LL", "symbol": "feedbackLeftToLeft", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "FRL", "type": "dial", "display": "Fdbk RL", "symbol": "feedbackRightToLeft", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "FLR", "type": "dial", "display": "Fdbk LR", "symbol": "feedbackLeftToRight", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
+    {"short": "FRR", "type": "dial", "display": "Fdbk RR", "symbol": "feedbackRightToRight", "default": 0, "range": [0, 10, 0.1, 1, false], "precision": 1, "unit": ""},
     {"short": "DIV1", "type": "divider", "display": "Divider", "symbol": "divider1"},
     {"short": "DIV2", "type": "divider", "display": "Divider", "symbol": "divider2"},
     {"short": "DIV3", "type": "divider", "display": "Divider", "symbol": "divider3"},
@@ -51,10 +54,10 @@
     {"short": "FFT", "type": "gauge", "gaugetype": "spectrogram", "display": "Spectrogram", "symbol": "spectrogram"}
   ],
   "layout": {
-    "WINDOW_WIDTH": "900",
+    "WINDOW_WIDTH": "1200",
     "WINDOW_HEIGHT": "860",
     "type": "=5",
-    "composition": "R=(2:2:2:2:3) A1=(GAIN, LEVL, CAB, DIV1, BRT, BASS, MID, TRB) A2=(REV, DCY, DWL, SPR, QLT, KICK, DIV2, TSPD, TINT, TORG) A3=(CTHR, CRAT, CATK, CREL, CMKP, DIV3, CSPD, CDEP) A4=(SLT, SLM, SLS, DIV4, DLL, DLR, DLN, DLM, DLP, DLC) A5=(LVL*400, CPU*150, FFT)"
+    "composition": "R=(2:2:2:2:3) A1=(GAIN, LEVL, CAB, DIV1, BRT, BASS, MID, TRB) A2=(REV, DCY, DWL, SPR, QLT, KICK, DIV2, TSPD, TINT, TORG) A3=(CTHR, CRAT, CATK, CREL, CMKP, DIV3, CSPD, CDEP) A4=(SLT, SLM, SLS, DIV4, DLL, DLR, DLN, DLM, FLL, FRL, FLR, FRR) A5=(LVL*400, CPU*150, FFT)"
   },
   "CPP":
   {
