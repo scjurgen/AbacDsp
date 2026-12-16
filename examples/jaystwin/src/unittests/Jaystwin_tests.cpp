@@ -789,6 +789,8 @@ namespace
 constexpr size_t kImplBlock{16};
 constexpr size_t kWarmup{kSecond};
 constexpr size_t kDelayedSamples{4800};
+// The delay's read reaches its neighbours, so bit-exact comparisons stop this far before an echo.
+constexpr size_t kInterpolationReach{4};
 
 struct ImplRender
 {
@@ -984,7 +986,7 @@ TEST(JaysTwinImplTest, EachFeedbackKnobFeedsTheSecondEchoOnly)
                 setDelayOn(impl);
                 setFeedbackPath(impl, path, 8.0f);
             });
-        EXPECT_EQ(largestDifference(none, fed, 0, 2 * kDelayedSamples), 0.0) << path;
+        EXPECT_EQ(largestDifference(none, fed, 0, 2 * kDelayedSamples - kInterpolationReach), 0.0) << path;
         EXPECT_GT(largestDifference(none, fed, 2 * kDelayedSamples, 3 * kDelayedSamples), 0.001) << path;
     }
 }
@@ -999,7 +1001,6 @@ TEST(JaysTwinImplTest, TheDelayTimesLeftAndRightAreIndependent)
             impl.setDelayRight(150.0f);
         });
     constexpr size_t kRightEcho{7200};
-    constexpr size_t kInterpolationReach{4};
     for (size_t i = 0; i < kRightEcho - kInterpolationReach; ++i)
     {
         ASSERT_EQ(on.right[i], off.right[i]) << i;
