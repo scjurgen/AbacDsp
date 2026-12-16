@@ -1,6 +1,10 @@
+#include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdint>
+#include <initializer_list>
 #include <numbers>
+#include <random>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -45,6 +49,32 @@ double measuredGroupDelay(const std::vector<double>& h, const double w)
         weighted += static_cast<double>(n) * e;
     }
     return (weighted / sum).real();
+}
+
+/// Uniform noise in [-1, 1) from the raw generator, the same with every standard library.
+std::vector<float> seededNoise(const uint32_t seed, const size_t length)
+{
+    std::mt19937 engine{seed};
+    std::vector<float> noise(length);
+    std::ranges::generate(noise, [&engine] { return static_cast<float>(engine() >> 8) * 0x1p-23f - 1.f; });
+    return noise;
+}
+
+/// Output for seeded noise, one segment per stretch, summed against a second noise: any changed sample moves it.
+double probedOutput(SpectralDelayFilter& sut, const std::initializer_list<float> stretches)
+{
+    const auto in = seededNoise(1, 4096);
+    const auto probe = seededNoise(2, in.size());
+    double sum{0.0};
+    for (const float stretch : stretches)
+    {
+        sut.setStretch(stretch);
+        for (size_t n = 0; n < in.size(); ++n)
+        {
+            sum += static_cast<double>(sut.step(in[n])) * static_cast<double>(probe[n]);
+        }
+    }
+    return sum;
 }
 }
 
@@ -142,6 +172,22 @@ TEST(SpectralDelayFilterTest, zeroCoefficientIsAPureDelay)
     {
         EXPECT_NEAR(h[n], n == 21 ? 1.0 : 0.0, 1e-7) << n;
     }
+}
+
+// Golden master: measured with this test, it guards against changes and says nothing about correctness.
+TEST(SpectralDelayFilterTest, outputMatchesTheRecordedValues)
+{
+    const float springStretch = SpectralDelayFilter::stretchForTransition(4300.f, kSampleRate);
+    constexpr double tolerance{1e-3};
+
+    auto unit = makeFilter(200, -0.6f, 1.f);
+    EXPECT_NEAR(probedOutput(unit, {1.f}), 28.510520, tolerance);
+    auto stretched = makeFilter(100, 0.62f, springStretch);
+    EXPECT_NEAR(probedOutput(stretched, {springStretch}), 1.678959, tolerance);
+    auto belowTwo = makeFilter(20, 0.5f, 1.5f);
+    EXPECT_NEAR(probedOutput(belowTwo, {1.5f}), 23.832848, tolerance);
+    auto changing = makeFilter(100, 0.62f, 1.f);
+    EXPECT_NEAR(probedOutput(changing, {1.f, springStretch, 1.f}), 1.989337, tolerance);
 }
 
 TEST(SpectralDelayFilterTest, resetClearsTheState)

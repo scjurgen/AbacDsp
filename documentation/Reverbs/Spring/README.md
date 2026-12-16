@@ -213,13 +213,13 @@ Cost per sample on the Mac (release build, the explore program):
 
 | Tank | ns per sample |
 | --- | --- |
-| One spring, main series only | 154 |
-| One spring, both series | 871 |
-| Two springs, main series only | 331 |
-| Two springs, both series | 1766 |
-| Four springs, both series | 3455 |
+| One spring, main series only | 92 |
+| One spring, both series | 274 |
+| Two springs, main series only | 183 |
+| Two springs, both series | 556 |
+| Four springs, both series | 1114 |
 
-The wide-band series costs 4.7 times the main series (717 against 154 ns): its 200 sections are
+The wide-band series costs twice the main series (182 against 92 ns): its 200 sections are
 first-order allpasses whose arithmetic forms one serial chain. That is the
 cost to weigh before keeping C_hf; Parker's straightened and multirate forms
 cut both series.
