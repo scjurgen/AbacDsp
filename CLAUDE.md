@@ -65,6 +65,11 @@ Check test coverage against source files:
 ./check_test_coverage.sh
 ```
 
+## Benchmarks
+
+`documentation/Performance/` is the benchmark suite for `src/includes/` (see its `README.md`). Look there
+before writing a benchmark, and use it to measure a hot path change before and after.
+
 ## Architecture
 
 ### Core Library (`src/includes/`)

@@ -11,7 +11,9 @@ One category per module family, each with one or more concrete variants:
 
 | Category              | Variants                                                         |
 |------------------------|--------------------------------------------------------------------|
-| Reverb                 | `FdnTankGlide`, `FdnTankSpicedBase`, `FdnTankBlockDelayWalshSIMD`, each at order 8, 16, and 32 |
+| FdnReverbs             | `FdnTankGlide`, `FdnTankSpicedBase`, `FdnTankBlockDelayWalshSIMD`, each at order 8, 16, and 32 |
+| SpringReverb           | 1, 2 and 4 springs, with and without the wide-band series        |
+| SpectralDelayFilter    | The two cascades of the default spring: stretched (100 sections) and unit stretch (200 sections) |
 | Biquad                 | LowPass, BandPass, Peak                                            |
 | PoleMixingFilter        | `Lp24Smooth` (4-pole resonant lowpass)                              |
 | Wavetables              | `WaveTableOscillator`                                               |
@@ -27,10 +29,12 @@ Every category is fed real audio: a fixed-seed white-noise block (or, for the sa
 player, a longer noise vector it loops internally), never silence. Every category with a
 tunable parameter (filter cutoff, oscillator pitch, playback rate) sweeps it once per
 block via a slow control-rate LFO, so steady-state cost is not the whole story - parameter
-recompute is measured too. The reverb tanks keep their own always-on delay-line
-modulation, so no extra sweep is needed there; their delay lines are sized for roughly
-0.4-1.0 seconds (up from a first pass that used a few tens of milliseconds), so the
-`max instances` numbers reflect genuinely large reverb tails, not a token configuration.
+recompute is measured too. `SpringReverb` and `SpectralDelayFilter` are the exception: they
+run with fixed parameters, so their numbers show the processing loop alone. The FDN reverb
+tanks keep their own always-on delay-line modulation, so no extra sweep is needed there;
+their delay lines are sized for roughly 0.4-1.0 seconds (up from a first pass that used a
+few tens of milliseconds), so the `max instances` numbers reflect genuinely large reverb
+tails, not a token configuration.
 The two voice-like categories (`KarplusStrongVoice`, `MorphexsynthVoice`) re-trigger a
 note periodically rather than sweeping a parameter, since neither has a natural
 per-block-modulated control and both keep running their full cost regardless of envelope
@@ -76,3 +80,13 @@ Or point `--out` at any path; the default is `generated/performance_report.html`
 to the current directory, so run it from `documentation/Performance/` (which already has
 a `generated/` folder, gitignored) or pass `--out` explicitly. Run `--help` for the full
 flag list.
+
+`--list` prints the categories and their variants. `--run NAME` runs one category, named
+exactly as listed, and `--run all` (the default) runs everything:
+
+```
+cmake-build-release/documentation/Performance/PerformanceSuite --list
+cmake-build-release/documentation/Performance/PerformanceSuite --run SpringReverb --comment "..." --out spring.html
+```
+
+A partial run writes the same report file as a full one, so use `--out` to keep a full report.
