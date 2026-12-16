@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Filters/Biquad.h"
+#include "Filters/SpectralDelayBank.h"
 #include "Filters/SpectralDelayFilter.h"
 
 namespace AbacDsp
@@ -82,8 +83,10 @@ class SpringReverb
     SpringReverb(const float sampleRate, const Limits& limits)
         : m_sampleRate{sampleRate}
         , m_limits{limits}
+        , m_lowBank{limits.maxLowSections, maxStretchFor(limits, sampleRate)}
+        , m_highBank{limits.maxHighSections, 1.f}
     {
-        const float maxStretch = SpectralDelayFilter::stretchForTransition(m_limits.minTransitionHz, sampleRate) + 1.f;
+        const float maxStretch = maxStretchFor(limits, sampleRate);
         const auto lineCapacity = static_cast<size_t>(std::ceil(m_limits.maxRoundTripSeconds * sampleRate)) + 1;
         m_lines.reserve(kMaxSprings);
         for (size_t i = 0; i < kMaxSprings; ++i)
@@ -110,6 +113,7 @@ class SpringReverb
             s.highSections = std::min(s.highSections, m_limits.maxHighSections);
             m_lines[i].configure(s, m_sampleRate);
         }
+        configureBanks();
         computeCoupling();
         setDecay(m_decay);
         reset();
@@ -129,26 +133,15 @@ class SpringReverb
 
     [[nodiscard]] float step(const float in) noexcept
     {
-        const size_t n = m_tank.springCount;
-        std::array<float, kMaxSprings> delayed{};
-        for (size_t i = 0; i < n; ++i)
+        switch (m_lanes)
         {
-            delayed[i] = m_lines[i].delayed();
+            case 2:
+                return stepSideBySide<2>(in);
+            case 4:
+                return stepSideBySide<4>(in);
+            default:
+                return stepPerSpring(in);
         }
-        float low{0.f};
-        float high{0.f};
-        for (size_t i = 0; i < n; ++i)
-        {
-            float coupled{0.f};
-            for (size_t j = 0; j < n; ++j)
-            {
-                coupled += m_coupling[i][j] * delayed[j];
-            }
-            low += m_lines[i].stepLow(in, coupled);
-            high += m_lines[i].stepHigh(in);
-        }
-        const float scale = 1.f / static_cast<float>(n);
-        return scale * (low + m_highGain * high);
     }
 
     void processBlock(std::span<const float> in, std::span<float> out) noexcept
@@ -165,6 +158,8 @@ class SpringReverb
         {
             line.reset();
         }
+        m_lowBank.reset();
+        m_highBank.reset();
     }
 
     [[nodiscard]] const Tank& tank() const noexcept
@@ -288,12 +283,23 @@ class SpringReverb
 
         [[nodiscard]] float stepLow(const float in, const float coupled) noexcept
         {
+            return lowOutput(low.step(lowInput(in, coupled)));
+        }
+
+        /// The main loop up to its cascade: loop gain and DC blocker.
+        [[nodiscard]] float lowInput(const float in, const float coupled) noexcept
+        {
             const float x = in + lowGain * coupled;
             float dc = dcScale * (x - dcIn) + dcPole * dcOut;
             dc = std::abs(dc) < kFlush ? 0.f : dc;
             dcIn = x;
             dcOut = dc;
-            const float y = low.step(dc + kAntiSubnormal);
+            return dc + kAntiSubnormal;
+        }
+
+        /// The main loop after its cascade: damping into the delay line, the lowpass to the output.
+        [[nodiscard]] float lowOutput(const float y) noexcept
+        {
             damped = (1.f - dampingPole) * y + dampingPole * damped;
             lowLine[lowPos] = damped;
             lowPos = lowPos + 1 == lowLength ? 0 : lowPos + 1;
@@ -311,10 +317,20 @@ class SpringReverb
             {
                 return 0.f;
             }
-            const float y = high.step(in + highGain * highLine[highPos] + kAntiSubnormal);
+            const float y = high.step(highInput(in));
+            highOutput(y);
+            return y;
+        }
+
+        [[nodiscard]] float highInput(const float in) const noexcept
+        {
+            return in + highGain * highLine[highPos] + kAntiSubnormal;
+        }
+
+        void highOutput(const float y) noexcept
+        {
             highLine[highPos] = y;
             highPos = highPos + 1 == highLength ? 0 : highPos + 1;
-            return y;
         }
 
         void reset() noexcept
@@ -370,6 +386,114 @@ class SpringReverb
         float damped{0.f};
     };
 
+    using Bank = SpectralDelayBank<kMaxSprings>;
+
+    [[nodiscard]] static float maxStretchFor(const Limits& limits, const float sampleRate) noexcept
+    {
+        return SpectralDelayFilter::stretchForTransition(limits.minTransitionHz, sampleRate) + 1.f;
+    }
+
+    /// The banks have no path below a stretch of 2, and one spring has nothing to run beside it.
+    void configureBanks() noexcept
+    {
+        const size_t n = m_tank.springCount;
+        bool stretched{true};
+        m_hasHigh = false;
+        for (size_t i = 0; i < n; ++i)
+        {
+            stretched = stretched && m_lines[i].low.wholeSamples() > 0;
+            m_hasHigh = m_hasHigh || m_lines[i].highSections > 0;
+        }
+        m_lanes = n < 2 || !stretched ? 0 : (n == 2 ? 2 : 4);
+        for (size_t i = 0; i < kMaxSprings; ++i)
+        {
+            if (i < n)
+            {
+                m_lowBank.setLane(i, m_lines[i].low);
+            }
+            else
+            {
+                m_lowBank.clearLane(i);
+            }
+            if (i < n && m_lines[i].highSections > 0)
+            {
+                m_highBank.setLane(i, m_lines[i].high);
+            }
+            else
+            {
+                m_highBank.clearLane(i);
+            }
+        }
+    }
+
+    [[nodiscard]] std::array<float, kMaxSprings> delayedLoops() const noexcept
+    {
+        std::array<float, kMaxSprings> delayed{};
+        for (size_t i = 0; i < m_tank.springCount; ++i)
+        {
+            delayed[i] = m_lines[i].delayed();
+        }
+        return delayed;
+    }
+
+    /// Row i of the coupling on the delayed loops, one spring at a time: an array of all rows costs speed.
+    [[nodiscard]] float coupledLoop(const size_t i, const std::array<float, kMaxSprings>& delayed) const noexcept
+    {
+        float coupled{0.f};
+        for (size_t j = 0; j < m_tank.springCount; ++j)
+        {
+            coupled += m_coupling[i][j] * delayed[j];
+        }
+        return coupled;
+    }
+
+    [[nodiscard]] float stepPerSpring(const float in) noexcept
+    {
+        const auto delayed = delayedLoops();
+        float low{0.f};
+        float high{0.f};
+        for (size_t i = 0; i < m_tank.springCount; ++i)
+        {
+            low += m_lines[i].stepLow(in, coupledLoop(i, delayed));
+            high += m_lines[i].stepHigh(in);
+        }
+        return mix(low, high);
+    }
+
+    template <size_t Lanes>
+    [[nodiscard]] float stepSideBySide(const float in) noexcept
+    {
+        const size_t n = m_tank.springCount;
+        const auto delayed = delayedLoops();
+        Bank::Frame lowIn{};
+        Bank::Frame highIn{};
+        for (size_t i = 0; i < n; ++i)
+        {
+            lowIn[i] = m_lines[i].lowInput(in, coupledLoop(i, delayed));
+            highIn[i] = m_lines[i].highSections > 0 ? m_lines[i].highInput(in) : 0.f;
+        }
+        const auto lowOut = m_lowBank.stepStretched<Lanes>(lowIn);
+        const auto highOut = m_hasHigh ? m_highBank.stepUnit<Lanes>(highIn) : Bank::Frame{};
+        float low{0.f};
+        float high{0.f};
+        for (size_t i = 0; i < n; ++i)
+        {
+            low += m_lines[i].lowOutput(lowOut[i]);
+            if (m_lines[i].highSections > 0)
+            {
+                m_lines[i].highOutput(highOut[i]);
+                high += highOut[i];
+            }
+        }
+        return mix(low, high);
+    }
+
+    [[nodiscard]] float mix(const float low, const float high) const noexcept
+    {
+        const float scale = 1.f / static_cast<float>(m_tank.springCount);
+        return scale * (low + m_highGain * high);
+    }
+
     /// Givens rotations (https://en.wikipedia.org/wiki/Givens_rotation) by the coupling angle between neighbours,
     /// cyclic from three springs on: orthogonal, so the loop gains alone set the decay.
     void computeCoupling() noexcept
@@ -406,6 +530,10 @@ class SpringReverb
 
     float m_sampleRate;
     Limits m_limits;
+    Bank m_lowBank;
+    Bank m_highBank;
+    size_t m_lanes{0};
+    bool m_hasHigh{false};
     std::vector<Line> m_lines;
     Tank m_tank{};
     Decay m_decay{};

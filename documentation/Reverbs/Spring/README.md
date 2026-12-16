@@ -213,15 +213,16 @@ Cost per sample on the Mac (release build, the explore program):
 
 | Tank | ns per sample |
 | --- | --- |
-| One spring, main series only | 92 |
-| One spring, both series | 274 |
-| Two springs, main series only | 183 |
-| Two springs, both series | 556 |
-| Four springs, both series | 1114 |
+| One spring, main series only | 97 |
+| One spring, both series | 295 |
+| Two springs, main series only | 121 |
+| Two springs, both series | 343 |
+| Four springs, both series | 378 |
 
-The wide-band series costs twice the main series (182 against 92 ns): its 200 sections are
-first-order allpasses whose arithmetic forms one serial chain. That is the
-cost to weigh before keeping C_hf; Parker's straightened and multirate forms
+From two springs on, the springs' cascades run side by side (`SpectralDelayBank`), unless one has a
+stretch below 2; further springs then cost little. The wide-band series of one spring costs twice the
+main series (198 against 97 ns): its 200 sections are first-order allpasses whose arithmetic forms one
+serial chain. That is the cost to weigh before keeping C_hf; Parker's straightened and multirate forms
 cut both series.
 
 ## Not in this model
