@@ -29,16 +29,15 @@ concept SpanBlockProcessor = requires(T& processor, std::span<const float> sourc
  * @ingroup srconverter
  * @brief Runs a mono processor at hostRate * ratio, with a live-settable ratio.
  *
- * Audio is down-converted by the ratio, re-blocked into FixedFrameSize chunks for the
- * wrapped Processor, and converted back. ratio > 1 oversamples, ratio < 1 undersamples.
- * The ratio is clamped to [1/16, 16] and it always converts, also at exactly 1.0.
- * setRatio() glides at 1/8000 octave per sample up and 1/16000 down unless forced.
+ * Audio is down-converted by the ratio, re-blocked into FixedFrameSize chunks for the Processor and
+ * converted back, also at exactly 1.0. The ratio is clamped to [1/16, 16]; setRatio() glides at
+ * 1/8000 octave per sample up and 1/16000 down unless forced. A forced jump up by more than a factor
+ * of 4 restarts the converters, which leaves a gap of one latency.
  *
- * Latency is ratio dependent but continuous, and does not depend on the host block size.
- * The up stage uses the previous chunk's ratio, matching the data still in flight, and a
- * proportional correction keeps the output FIFO at its cushion while the ratio moves, so a
- * glide does not run it dry. A remaining dropout repeats the last sample, see underruns().
- * processBlock() never allocates, and source and target may alias.
+ * Latency depends on the ratio, not on the host block size. The up stage uses the previous chunk's
+ * ratio and a proportional correction holds the output FIFO at its cushion: a dropout repeats the
+ * last sample, see underruns(), and a full FIFO drops its surplus. processBlock() never allocates,
+ * source and target may alias.
  */
 template <SpanBlockProcessor Processor, size_t FixedFrameSize>
 class UpDownSampler
@@ -78,6 +77,7 @@ class UpDownSampler
         if (force)
         {
             m_ratio = m_targetRatio;
+            m_forced = true;
         }
     }
 
@@ -109,7 +109,7 @@ class UpDownSampler
     }
 
     /// Clears the converters, re-blocker and FIFO, but not the wrapped processor.
-    void reset()
+    void reset() noexcept
     {
         m_toInternal.reset();
         m_toHost.reset();
@@ -172,6 +172,8 @@ class UpDownSampler
 
     static constexpr size_t kHeadroom{4096};
     static constexpr size_t kFifoCushion{16};
+    /// Forced jumps up beyond this factor restart the converters: their release does not fit the buffers.
+    static constexpr float kMaxContinuousJump{4.f};
     /// Glide speed in octaves per host sample: 6 and 3 octaves per second at 48 kHz.
     static constexpr float kGlideUpOctavesPerSample{1.f / 8000.f};
     static constexpr float kGlideDownOctavesPerSample{1.f / 16000.f};
@@ -205,6 +207,11 @@ class UpDownSampler
     void processChunk(const std::span<const float> source, const std::span<float> target) noexcept
     {
         m_ratio = m_glide.getValue(source.size());
+        const auto step = m_ratio / m_previousRatio;
+        if (std::exchange(m_forced, false) && m_hasPreviousRatio && step > kMaxContinuousJump)
+        {
+            reset();
+        }
         // The up stage lags by one chunk: the data still in flight was made at the previous ratio.
         const auto upRatio = m_hasPreviousRatio ? m_previousRatio : m_ratio;
         m_previousRatio = m_ratio;
@@ -224,17 +231,24 @@ class UpDownSampler
 
     void pushFifo(const std::span<const float> samples) noexcept
     {
-        assert(m_fifoSize + samples.size() <= m_fifo.size());
+        if (m_fifoSize + samples.size() > m_fifo.size()) [[unlikely]]
+        {
+            dropSurplus();
+        }
         for (const float sample : samples)
         {
-            if (m_fifoSize == m_fifo.size())
-            {
-                return;
-            }
             m_fifo[m_fifoWrite] = sample;
             m_fifoWrite = m_fifoWrite + 1 == m_fifo.size() ? 0 : m_fifoWrite + 1;
             ++m_fifoSize;
         }
+    }
+
+    /// Gives up the piled up latency at once: only the newest samples up to the cushion stay.
+    void dropSurplus() noexcept
+    {
+        const auto surplus = m_fifoSize - std::min(m_fifoSize, kFifoCushion);
+        m_fifoRead = (m_fifoRead + surplus) % m_fifo.size();
+        m_fifoSize -= surplus;
     }
 
     void readFifo(const std::span<float> out) noexcept
@@ -289,6 +303,7 @@ class UpDownSampler
     OctaveGlide m_glide{1.f, 1.f, kGlideUpOctavesPerSample, kGlideDownOctavesPerSample};
     float m_previousRatio{1.f};
     bool m_hasPreviousRatio{false};
+    bool m_forced{false};
     size_t m_underruns{0};
 };
 

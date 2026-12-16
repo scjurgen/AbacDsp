@@ -218,6 +218,47 @@ struct Alignment
     return output;
 }
 
+void runSilent(Identity& sut, const size_t numSamples, const size_t blockSize)
+{
+    std::vector<float> buffer(blockSize, 0.f);
+    for (size_t pos = 0; pos < numSamples; pos += blockSize)
+    {
+        std::ranges::fill(buffer, 0.f);
+        sut.processBlock(buffer, buffer);
+    }
+}
+
+// Host samples from the start of a Hann pulse, fed into silence, to the peak of the output.
+[[nodiscard]] long pulseArrival(Identity& sut)
+{
+    constexpr size_t kPulseLength{512};
+    constexpr size_t kBlock{16};
+    std::vector<float> input(8192, 0.f);
+    for (size_t i = 0; i < kPulseLength; ++i)
+    {
+        const auto phase = static_cast<float>(i) / static_cast<float>(kPulseLength);
+        input[i] = 0.5f - 0.5f * std::cos(2.f * std::numbers::pi_v<float> * phase);
+    }
+    std::vector<float> output(input.size());
+    for (size_t pos = 0; pos < input.size(); pos += kBlock)
+    {
+        sut.processBlock(std::span<const float>{input}.subspan(pos, kBlock),
+                         std::span<float>{output}.subspan(pos, kBlock));
+    }
+    return std::distance(output.begin(), std::ranges::max_element(output));
+}
+
+[[nodiscard]] long freshPulseArrival(const float ratio)
+{
+    Identity sut(kMaxBlock);
+    sut.setRatio(ratio, true);
+    runSilent(sut, kWarmup, 16);
+    return pulseArrival(sut);
+}
+
+// Re-blocker phase and the FIFO's dead-band may differ from a new instance by this much.
+constexpr long kArrivalSlack{64};
+
 [[nodiscard]] bool allFinite(const std::vector<float>& signal)
 {
     return std::ranges::all_of(signal, [](const float v) { return std::isfinite(v); });
@@ -501,6 +542,68 @@ TEST(UpDownSamplerTest, ExtremeRatioJumpsDoNotBreakTheStream)
                                    });
     EXPECT_TRUE(allFinite(output));
     EXPECT_LT(*std::ranges::max_element(output), kToneAmplitude * 2.f);
+}
+
+// A forced jump up beyond a factor of 4 restarts the converters: the new ratio's latency at once.
+TEST(UpDownSamplerTest, LargeForcedJumpsUpEndAtTheNewRatiosLatency)
+{
+    constexpr std::array<std::pair<float, float>, 3> kJumps{{{0.0625f, 16.f}, {1.f, 16.f}, {0.0625f, 1.f}}};
+    for (const auto& [from, to] : kJumps)
+    {
+        Identity sut(kMaxBlock);
+        sut.setRatio(from, true);
+        runSilent(sut, kWarmup, 512);
+        sut.setRatio(to, true);
+        runSilent(sut, kWarmup, 512);
+
+        EXPECT_NEAR(pulseArrival(sut), freshPulseArrival(to), kArrivalSlack) << from << " -> " << to;
+    }
+}
+
+// Jumps down keep converting and may hold extra latency, which the level correction drains.
+TEST(UpDownSamplerTest, LargeForcedJumpsDownDrainTheirExtraLatency)
+{
+    constexpr size_t kDrain{144000};
+    constexpr std::array<std::pair<float, float>, 2> kJumps{{{16.f, 0.0625f}, {1.f, 0.0625f}}};
+    for (const auto& [from, to] : kJumps)
+    {
+        Identity sut(kMaxBlock);
+        sut.setRatio(from, true);
+        runSilent(sut, kWarmup, 512);
+        sut.setRatio(to, true);
+        runSilent(sut, kDrain, 512);
+
+        EXPECT_NEAR(pulseArrival(sut), freshPulseArrival(to), kArrivalSlack) << from << " -> " << to;
+    }
+}
+
+// Jumps of up to a factor of 4 keep converting; their surplus must never overrun the output FIFO.
+TEST(UpDownSamplerTest, RepeatedForcedJumpsDoNotOverflow)
+{
+    constexpr size_t kChanges{400};
+    constexpr size_t kBlocksPerRatio{3};
+    constexpr size_t kDrain{400000};
+    Identity sut(kMaxBlock);
+    for (size_t change = 0; change < kChanges; ++change)
+    {
+        sut.setRatio(change % 2 == 0 ? 0.5f : 2.f, true);
+        runSilent(sut, kBlocksPerRatio * kMaxBlock, kMaxBlock);
+    }
+    sut.setRatio(1.f, true);
+    runSilent(sut, kDrain, kMaxBlock);
+
+    EXPECT_NEAR(pulseArrival(sut), freshPulseArrival(1.f), kArrivalSlack);
+}
+
+TEST(UpDownSamplerTest, ForcedJumpsDownOrUpToAFactorOfFourLeaveNoGap)
+{
+    constexpr size_t kSegment{8000};
+    constexpr std::array<float, 6> kRatios{0.25f, 1.f, 4.f, 0.0625f, 0.25f, 1.f};
+    Identity sut(kMaxBlock);
+    const auto output = runThrough(sut, std::vector<float>(kRatios.size() * kSegment, 1.f), 64,
+                                   [&](const size_t pos) { return kRatios[pos / kSegment]; });
+
+    EXPECT_GT(*std::ranges::min_element(output.begin() + kWarmup, output.end()), 0.99f);
 }
 
 }
