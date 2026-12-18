@@ -1,13 +1,18 @@
 #pragma once
 
-// Sine, cosine and arctangent as short polynomials without branches, so that loops over them are vectorised.
-// Abramowitz and Stegun, Handbook of Mathematical Functions, 1964: 4.3.97, 4.3.99 and 4.4.49.
-// https://en.wikipedia.org/wiki/Abramowitz_and_Stegun
-
 #include <cmath>
 #include <numbers>
 
-namespace khans
+/**
+ * @file
+ * @ingroup numbers
+ * @brief Sine, cosine and arctangent as short polynomials without branches, so that loops over them are vectorised.
+ *
+ * Abramowitz and Stegun, Handbook of Mathematical Functions, 1964: 4.3.97, 4.3.99 and 4.4.49.
+ * @see https://en.wikipedia.org/wiki/Abramowitz_and_Stegun
+ */
+
+namespace AbacDsp
 {
 
 struct SinCos
@@ -56,4 +61,4 @@ struct SinCos
     return std::copysign(angle, y);
 }
 
-} // namespace khans
+} // namespace AbacDsp

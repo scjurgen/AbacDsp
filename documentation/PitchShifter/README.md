@@ -22,7 +22,6 @@ gitignored `build/`), runs them, sets up a local `.venv` and renders the PNGs in
 |---|---|
 | `PitchShifterClasses.h` | `PSAnalysis<T>`, `PSSynthesis<T>` (float or double, one analysis feeds any number of syntheses) |
 | `KhansVoice.h`, `GainClass.h` | two voices with a gain ramp per block, `Quality` levels |
-| `FastTrig.h`, `FastTrigTests.cpp` | polynomial sine, cosine and arctangent for `float` |
 | `PitchShifterMeasure.h` | test signals (sine, saw, square) and the measurements shared by tests and plots |
 | `PitchShifterTests.cpp`, `PitchShifterBench.cpp`, `PitchShifterExplore.cpp` | verification, cost, plots and audio |
 | `PhaseVocoderPitcherAnalysis.cpp`, `LibraryPitcher.*` | measures the library class with the same metrics |
@@ -40,7 +39,7 @@ of `2^(s/12)`. Frames start on whole samples: the distance is rounded, the remai
 starts at the matching fractional position. The phase advances by the distance to the frame before. Shifting up, the
 bins that would land above Nyquist are left out, so they cannot fold back. `process()` does not allocate.
 
-In `float` the trigonometry is the polynomials of `FastTrig.h` (Abramowitz and Stegun), `double` uses `std::`. The test
+In `float` the trigonometry is the polynomials of `src/includes/Numbers/FastTrig.h` (Abramowitz and Stegun), `double` uses `std::`. The test
 `SameOutputAsTheMethodWrittenOutBinByBin` holds the output against the method written out bin by bin while the shift
 changes: below -230 dB in `double`, and -68 to -108 dB in `float`, where rounding accumulates differently.
 

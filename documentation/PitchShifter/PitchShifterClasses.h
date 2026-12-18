@@ -18,7 +18,7 @@
 #include <type_traits>
 #include <vector>
 
-#include "FastTrig.h"
+#include "Numbers/FastTrig.h"
 
 namespace khans
 {
@@ -185,7 +185,7 @@ class PSAnalysis
         {
             if constexpr (std::is_same_v<T, float>)
             {
-                peaks_[n].advance = fastAtan2(crossImag_[n], crossReal_[n]);
+                peaks_[n].advance = AbacDsp::fastAtan2(crossImag_[n], crossReal_[n]);
             }
             else
             {
@@ -315,7 +315,7 @@ class PSSynthesis
         {
             if constexpr (std::is_same_v<T, float>)
             {
-                const auto [sine, cosine] = fastSinCos(turn_[i]);
+                const auto [sine, cosine] = AbacDsp::fastSinCos(turn_[i]);
                 rotation_[i] = {cosine, sine};
             }
             else

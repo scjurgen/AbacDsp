@@ -39,7 +39,7 @@ target_link_libraries(PitchShifterBench PRIVATE pitchshifter_pffft)
 target_compile_options(PitchShifterBench PRIVATE ${PITCHSHIFTER_WARNINGS})
 
 if(TARGET gtest_main)
-    add_executable(PitchShifterTests PitchShifterTests.cpp FastTrigTests.cpp)
+    add_executable(PitchShifterTests PitchShifterTests.cpp)
     target_link_libraries(PitchShifterTests PRIVATE pitchshifter_pffft gtest_main)
     target_compile_options(PitchShifterTests PRIVATE ${PITCHSHIFTER_WARNINGS})
 endif()
