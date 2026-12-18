@@ -190,10 +190,7 @@ class PhaseVocoderPitcher
             auto phaseDiff = phase - m_prevPhase[k];
             m_prevPhase[k] = phase;
             phaseDiff -= static_cast<float>(k) * expectedPhaseAdvance();
-            const auto qpd = static_cast<int>(phaseDiff / twoPi);
-            phaseDiff -=
-                twoPi * static_cast<float>(qpd + static_cast<int>(std::copysign(1.0f, static_cast<float>(qpd)) *
-                                                                  static_cast<float>(qpd & 1)));
+            phaseDiff -= twoPi * std::round(phaseDiff / twoPi);
             const auto binFreq = static_cast<float>(k) * freqPerBin(m_sampleRate);
             m_anaFreq[k] = binFreq + phaseDiff * m_sampleRate / (twoPi * static_cast<float>(HopSize));
         }
@@ -244,11 +241,14 @@ class PhaseVocoderPitcher
         std::ranges::fill(m_synOffsetImag, 0.0f);
         for (size_t k = 0; k < NumBins; ++k)
         {
-            const auto shiftedIndex = shiftedBin(k, m_pitchRatio);
-            if (shiftedIndex >= NumBins)
+            const auto peakBin = m_peakOfBin[k];
+            const auto regionShift = static_cast<long>(shiftedBin(peakBin, m_pitchRatio)) - static_cast<long>(peakBin);
+            const auto signedIndex = static_cast<long>(k) + regionShift;
+            if (signedIndex < 0 || signedIndex >= static_cast<long>(NumBins))
             {
                 continue;
             }
+            const auto shiftedIndex = static_cast<size_t>(signedIndex);
             m_synMagnitude[shiftedIndex] += m_anaMagnitude[k];
             // Several analysis bins collapsing onto one synthesis bin (shifting down) each
             // carry their own offset from their region's peak; a hard "strongest wins"
