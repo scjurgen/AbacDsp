@@ -16,6 +16,7 @@ constexpr size_t kBlockSize{16};
 constexpr float kSampleRate{48000.f};
 constexpr float kBaseFrequency{220.f};
 constexpr float kPitchTolerance{10.0f};
+constexpr size_t kDefaultLatency{1280};
 
 [[nodiscard]] std::vector<float> generateSine(const float frequency, const size_t numSamples)
 {
@@ -25,13 +26,8 @@ constexpr float kPitchTolerance{10.0f};
     return signal;
 }
 
-[[nodiscard]] std::vector<float> processThroughPitch(const std::vector<float>& input, const float semitones,
-                                                     const float mix)
+[[nodiscard]] std::vector<float> render(BlockProc::PhaseVocoderPitch<kBlockSize>& sut, const std::vector<float>& input)
 {
-    BlockProc::PhaseVocoderPitch<kBlockSize> sut{kSampleRate};
-    sut.setPitch(semitones);
-    sut.setPitchMix(mix);
-
     std::vector<float> output;
     output.reserve(input.size());
     std::array<float, kBlockSize> blk{};
@@ -42,6 +38,22 @@ constexpr float kPitchTolerance{10.0f};
         output.insert(output.end(), blk.begin(), blk.end());
     }
     return output;
+}
+
+[[nodiscard]] std::vector<float> processThroughPitch(const std::vector<float>& input, const float semitones,
+                                                     const float mix)
+{
+    BlockProc::PhaseVocoderPitch<kBlockSize> sut{kSampleRate};
+    sut.setPitch(semitones);
+    sut.setPitchMix(mix);
+    return render(sut, input);
+}
+
+[[nodiscard]] std::vector<float> delayed(const std::vector<float>& input, const size_t samples, const size_t length)
+{
+    std::vector<float> result(length, 0.f);
+    std::copy_n(input.begin(), length - samples, result.begin() + static_cast<std::ptrdiff_t>(samples));
+    return result;
 }
 
 [[nodiscard]] float measureFrequency(const std::vector<float>& signal)
@@ -69,15 +81,33 @@ constexpr float kPitchTolerance{10.0f};
 }
 }
 
-TEST(BlockProcPhaseVocoderPitchTest, ZeroMixIsBitExactBypass)
+TEST(BlockProcPhaseVocoderPitchTest, ZeroMixIsTheInputDelayedByTheLatency)
 {
     const auto input = generateSine(kBaseFrequency, 4000);
     const auto output = processThroughPitch(input, 12.0f, 0.0f);
 
-    ASSERT_EQ(output.size(), (input.size() / kBlockSize) * kBlockSize);
-    for (size_t i = 0; i < output.size(); ++i)
+    EXPECT_EQ(output, delayed(input, kDefaultLatency, output.size()));
+}
+
+TEST(BlockProcPhaseVocoderPitchTest, FftSizeSetsTheLatency)
+{
+    BlockProc::PhaseVocoderPitch<kBlockSize> sut{kSampleRate, 2048};
+    sut.setPitchMix(0.0f);
+    const auto input = generateSine(kBaseFrequency, 4000);
+    const auto output = render(sut, input);
+
+    EXPECT_EQ(output, delayed(input, 2048, output.size()));
+}
+
+TEST(BlockProcPhaseVocoderPitchTest, DryAndWetAreAligned)
+{
+    const auto input = generateSine(kBaseFrequency, 24000);
+    const auto output = processThroughPitch(input, 0.0f, 0.5f);
+    const auto expected = delayed(input, kDefaultLatency, output.size());
+
+    for (size_t i = output.size() / 2; i < output.size(); ++i)
     {
-        EXPECT_FLOAT_EQ(output[i], input[i]) << "mismatch at sample " << i;
+        ASSERT_NEAR(output[i], expected[i], 0.01f) << "sample " << i;
     }
 }
 
@@ -135,27 +165,17 @@ TEST(BlockProcPhaseVocoderPitchTest, LongRunStaysFiniteAndBounded)
     EXPECT_LE(maxAbs, 2.0f);
 }
 
-TEST(BlockProcPhaseVocoderPitchTest, ResetIsCallableWithoutDisruptingProcessing)
+TEST(BlockProcPhaseVocoderPitchTest, ResetRepeatsTheOutput)
 {
     BlockProc::PhaseVocoderPitch<kBlockSize> sut{kSampleRate};
     sut.setPitch(3.0f);
-    sut.setPitchMix(1.0f);
-
+    sut.setPitchMix(0.5f);
     const auto input = generateSine(kBaseFrequency, 4000);
-    std::array<float, kBlockSize> blk{};
-    for (size_t i = 0; i + kBlockSize <= input.size(); i += kBlockSize)
-    {
-        std::copy_n(input.begin() + static_cast<std::ptrdiff_t>(i), kBlockSize, blk.begin());
-        sut.process(blk);
-        if (i == input.size() / 2)
-        {
-            sut.reset();
-        }
-        for (const auto sample : blk)
-        {
-            EXPECT_TRUE(std::isfinite(sample));
-        }
-    }
+
+    const auto first = render(sut, input);
+    sut.reset();
+
+    EXPECT_EQ(render(sut, input), first);
 }
 
 }

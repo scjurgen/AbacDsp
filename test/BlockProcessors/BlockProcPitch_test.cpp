@@ -157,4 +157,23 @@ TEST(BlockProcPitchTest, ResetIsCallableWithoutDisruptingProcessing)
     }
 }
 
+TEST(BlockProcPitchTest, PhaseVocoderTakesTheFftSize)
+{
+    BlockProc::Pitch<kBlockSize> sut{kSampleRate, 2048};
+    sut.setPhaseVocoderEnabled(true);
+    sut.setPitchMix(0.0f);
+
+    std::array<float, kBlockSize> blk{};
+    std::vector<float> output;
+    for (size_t i = 0; i < 4096; i += kBlockSize)
+    {
+        blk.fill(0.f);
+        blk[0] = i == 0 ? 1.f : 0.f;
+        sut.process(blk);
+        output.insert(output.end(), blk.begin(), blk.end());
+    }
+
+    EXPECT_EQ(std::ranges::max_element(output) - output.begin(), 2048);
+}
+
 }

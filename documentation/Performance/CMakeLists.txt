@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.15)
+    cmake_minimum_required(VERSION 3.15)
 
 project(PerformanceSuite)
 
@@ -12,7 +12,7 @@ endif()
 include_directories(../../src/includes)
 
 # pffft from the submodule, needed by the phase-vocoder pitch shifter (BlockProc::Pitch's
-# phase-vocoder engine, via Spectral/PhaseVocoderPitcher.h). Not header-only: pffft.c must
+# phase-vocoder engine, via Spectral/PhaseVocoderPitchShifter.h). Not header-only: pffft.c must
 # be compiled in too.
 set(PFFFT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../3rdparty/pffft")
 include_directories(${PFFFT_DIR})

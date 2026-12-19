@@ -17,8 +17,8 @@ namespace AbacDsp::BlockProc
  *
  * Default is PitchFadeWindowDelay, a crossfaded variable delay: no latency, but
  * periodic at the grain rate. Enabling the phase vocoder routes to
- * PhaseVocoderPitch instead, spectrally cleaner at the cost of its fixed
- * analysis latency.
+ * PhaseVocoderPitch instead, spectrally cleaner at the cost of a latency of one
+ * FFT, which its dry signal shares.
  *
  * Both engines are built lazily, so an unused one costs nothing; the first
  * enable of either allocates and must not run on the audio thread.
@@ -29,8 +29,9 @@ class Pitch final : public BlockProcessorBase<BlockSize>
   public:
     static constexpr size_t DelayBufferSize = 4800;
 
-    explicit Pitch(const float sampleRate)
+    explicit Pitch(const float sampleRate, const size_t vocoderFftSize = PhaseVocoderPitch<BlockSize>::kDefaultFftSize)
         : m_sampleRate(sampleRate)
+        , m_vocoderFftSize(vocoderFftSize)
         , m_lp(sampleRate)
     {
         m_pdl.setSize(DelayBufferSize / 2);
@@ -82,7 +83,7 @@ class Pitch final : public BlockProcessorBase<BlockSize>
     {
         if (enabled && !m_pvPitcher)
         {
-            m_pvPitcher = std::make_unique<PhaseVocoderPitch<BlockSize>>(m_sampleRate);
+            m_pvPitcher = std::make_unique<PhaseVocoderPitch<BlockSize>>(m_sampleRate, m_vocoderFftSize);
             m_pvPitcher->setPitch(m_pitch);
             m_pvPitcher->setPitchMix(m_mixPitch);
         }
@@ -110,6 +111,7 @@ class Pitch final : public BlockProcessorBase<BlockSize>
 
   private:
     const float m_sampleRate;
+    const size_t m_vocoderFftSize;
     float m_pitch{0.0f};
     float m_mixPitch{0.5f};
     float m_mixPlain{0.5f};
