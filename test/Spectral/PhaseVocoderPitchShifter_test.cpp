@@ -14,6 +14,7 @@
 
 #include "gtest/gtest.h"
 
+#include "Numbers/Interpolation.h"
 #include "Spectral/PhaseVocoderPitchShifter.h"
 #include "pffft.h"
 
@@ -175,6 +176,33 @@ struct Config
     return 0.5 * (low + high);
 }
 
+/// Strongest component away from wantedHz against the one at wantedHz, in dB, over the last measureSize samples.
+[[nodiscard]] double spuriousDb(const std::vector<float>& y, const double wantedHz)
+{
+    const std::unique_ptr<PFFFT_Setup, void (*)(PFFFT_Setup*)> setup{
+        pffft_new_setup(static_cast<int>(measureSize), PFFFT_REAL), &pffft_destroy_setup};
+    const std::unique_ptr<float, void (*)(void*)> buffer{
+        static_cast<float*>(pffft_aligned_malloc(2 * measureSize * sizeof(float))), &pffft_aligned_free};
+    float* const time = buffer.get();
+    float* const spectrum = buffer.get() + measureSize;
+    for (size_t i = 0; i < measureSize; ++i)
+    {
+        const double w = 0.5 * (1.0 - std::cos(twoPi * static_cast<double>(i) / static_cast<double>(measureSize)));
+        time[i] = static_cast<float>(w) * y[y.size() - measureSize + i];
+    }
+    pffft_transform_ordered(setup.get(), time, spectrum, nullptr, PFFFT_FORWARD);
+    const auto wanted = static_cast<size_t>(std::lround(wantedHz * measureSize / sampleRate));
+    double peak = 0.0;
+    double other = 0.0;
+    for (size_t k = 1; k < measureSize / 2; ++k)
+    {
+        const double power = std::norm(std::complex<double>{spectrum[2 * k], spectrum[2 * k + 1]});
+        double& target = k + 20 > wanted && k < wanted + 20 ? peak : other;
+        target = std::max(target, power);
+    }
+    return 10.0 * std::log10(other / peak + 1e-30);
+}
+
 /// The method written out bin by bin: phase and frequency of every bin, a synthesis phase per bin.
 class BinByBinShifter
 {
@@ -309,7 +337,7 @@ class BinByBinShifter
             const float position = start + static_cast<float>(n) * ratio;
             const auto index = static_cast<size_t>(position);
             const float fraction = position - static_cast<float>(index);
-            m_output[n] = m_overlapAdd[index] + (m_overlapAdd[index + 1] - m_overlapAdd[index]) * fraction;
+            m_output[n] = Interpolation::lagrange43x(m_overlapAdd.data() + index - 1, fraction);
         }
     }
 
@@ -344,6 +372,20 @@ TEST(PhaseVocoderPitchShifter, InvalidSetupThrows)
     EXPECT_THROW((Shifter{1408, 128}), std::invalid_argument);      // not a pffft size
     EXPECT_THROW((Shifter{1280, 128, 128}), std::invalid_argument); // phase past the hop
     EXPECT_NO_THROW((Shifter{1024, 128, 127}));
+}
+
+TEST(PhaseVocoderPitchShifter, ResamplingLeavesLittleMirrorTone)
+{
+    for (const auto [hz, limit] : {std::pair{2000.0, -62.0}, std::pair{4000.0, -60.0}, std::pair{6000.0, -48.0}})
+    {
+        const auto out = shifted({1280, hopSize}, 7.f, sine(hz));
+        EXPECT_LT(spuriousDb(out, hz * std::exp2(7.0 / 12.0)), limit) << hz;
+    }
+}
+
+TEST(PhaseVocoderPitchShifter, DefaultFftSizeIs1280)
+{
+    EXPECT_EQ(PhaseVocoderPitchShifter<1>{}.latency(), 1280u);
 }
 
 TEST(PhaseVocoderPitchShifter, LatencyIsTheFftSize)

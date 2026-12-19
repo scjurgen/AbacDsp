@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Numbers/FastTrig.h"
+#include "Numbers/Interpolation.h"
 #include "pffft.h"
 
 namespace AbacDsp
@@ -336,7 +337,7 @@ class PitchShiftVoice
         }
     }
 
-    /// One hop from the stretched signal, ratio samples apart, by linear interpolation.
+    /// One hop from the stretched signal, ratio samples apart, by cubic (Lagrange) interpolation.
     void resample(const float start, const float ratio, const std::span<float> output) const noexcept
     {
         for (size_t n = 0; n < output.size(); ++n)
@@ -344,7 +345,7 @@ class PitchShiftVoice
             const float position = start + static_cast<float>(n) * ratio;
             const auto index = static_cast<size_t>(position);
             const float fraction = position - static_cast<float>(index);
-            output[n] = m_overlapAdd[index] + (m_overlapAdd[index + 1] - m_overlapAdd[index]) * fraction;
+            output[n] = Interpolation::lagrange43x(m_overlapAdd.data() + index - 1, fraction);
         }
     }
 
@@ -393,6 +394,7 @@ class PhaseVocoderPitchShifter
 {
   public:
     static constexpr float kMaxSemitones{detail::PitchShiftVoice::kMaxSemitones};
+    static constexpr size_t kDefaultFftSize{1280};
     static constexpr size_t kDefaultHop{128};
     static constexpr size_t kMinFrames{8};
 
@@ -401,7 +403,8 @@ class PhaseVocoderPitchShifter
      * @param hop samples between two frames, divides fftSize
      * @param hopPhase below hop; instances with different phases do their transforms in different calls
      */
-    explicit PhaseVocoderPitchShifter(const size_t fftSize, const size_t hop = kDefaultHop, const size_t hopPhase = 0)
+    explicit PhaseVocoderPitchShifter(const size_t fftSize = kDefaultFftSize, const size_t hop = kDefaultHop,
+                                      const size_t hopPhase = 0)
         : m_analysis(validated(fftSize, hop, hopPhase), hop)
         , m_input(hop, 0.f)
         , m_hopPhase(hopPhase)
