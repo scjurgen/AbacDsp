@@ -25,6 +25,7 @@ gitignored `build/`), runs them, sets up a local `.venv` and renders the PNGs in
 | `PitchShifterMeasure.h` | test signals (sine, saw, square) and the measurements shared by tests and plots |
 | `PitchShifterTests.cpp`, `PitchShifterBench.cpp`, `PitchShifterExplore.cpp` | verification, cost, plots and audio |
 | `PhaseVocoderPitcherAnalysis.cpp`, `LibraryPitcher.*` | measures the library class with the same metrics |
+| `PitchShifterCompare.cpp`, `NewPitcher.*` | the old library class against `PhaseVocoderPitchShifter` |
 
 ## How it works
 

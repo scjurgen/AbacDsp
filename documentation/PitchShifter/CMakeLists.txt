@@ -34,6 +34,10 @@ add_executable(PhaseVocoderPitcherAnalysis PhaseVocoderPitcherAnalysis.cpp Libra
 target_link_libraries(PhaseVocoderPitcherAnalysis PRIVATE pitchshifter_pffft)
 target_compile_options(PhaseVocoderPitcherAnalysis PRIVATE ${PITCHSHIFTER_WARNINGS})
 
+add_executable(PitchShifterCompare PitchShifterCompare.cpp LibraryPitcher.cpp NewPitcher.cpp)
+target_link_libraries(PitchShifterCompare PRIVATE pitchshifter_pffft)
+target_compile_options(PitchShifterCompare PRIVATE ${PITCHSHIFTER_WARNINGS})
+
 add_executable(PitchShifterBench PitchShifterBench.cpp)
 target_link_libraries(PitchShifterBench PRIVATE pitchshifter_pffft)
 target_compile_options(PitchShifterBench PRIVATE ${PITCHSHIFTER_WARNINGS})
