@@ -98,7 +98,8 @@ Stable, broad, and worth knowing about independently of any one class.
 
 | Reference | Cited from |
 | --- | --- |
-| [Phase vocoder (JOS)](https://ccrma.stanford.edu/~jos/sasp/Phase_Vocoder.html) | `PhaseVocoderPitcher.h`, `StretchedSampleProducer.h` |
+| [Phase vocoder (JOS)](https://ccrma.stanford.edu/~jos/sasp/Phase_Vocoder.html) | `PhaseVocoderPitchShifter.h`, `StretchedSampleProducer.h` |
+| [Abramowitz and Stegun, Handbook of Mathematical Functions](https://en.wikipedia.org/wiki/Abramowitz_and_Stegun) | `FastTrig.h` |
 | [Short-time Fourier transform (JOS)](https://ccrma.stanford.edu/~jos/sasp/Short_Time_Fourier_Transform.html) | `SpectrogramBase` |
 | [Mathematics of the DFT (JOS)](https://ccrma.stanford.edu/~jos/mdft/) | `BasicFFT` |
 | [Welch's method](https://en.wikipedia.org/wiki/Welch%27s_method) | `FFTResponse` |

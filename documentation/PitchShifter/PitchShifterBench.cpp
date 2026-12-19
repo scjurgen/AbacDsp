@@ -1,12 +1,12 @@
 // Per block cost of KhansVoice (1 analysis + 2 synthesis voices) for the three quality levels.
 
-#include "KhansVoice.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <vector>
+
+#include "KhansVoice.h"
 
 namespace
 {

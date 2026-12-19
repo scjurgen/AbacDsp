@@ -52,17 +52,17 @@ class BinByBinShifter
 {
   public:
     BinByBinShifter(const std::size_t hop, const std::size_t frames)
-        : hop_(hop)
-        , size_(hop * frames)
-        , bins_(size_ / 2)
-        , fft_(static_cast<int>(size_))
-        , window_(khans::hannWindow<T>(size_))
-        , history_(size_, T{0})
-        , previous_(bins_, T{0})
-        , synthesis_(bins_, T{0})
-        , overlapAdd_(size_ * 5, T{0})
-        , hops_(frames, hop)
-        , output_(hop, T{0})
+        : m_hop(hop)
+        , m_size(hop * frames)
+        , m_bins(m_size / 2)
+        , m_fft(static_cast<int>(m_size))
+        , m_window(khans::hannWindow<T>(m_size))
+        , m_history(m_size, T{0})
+        , m_previous(m_bins, T{0})
+        , m_synthesis(m_bins, T{0})
+        , m_overlapAdd(m_size * 5, T{0})
+        , m_hops(frames, hop)
+        , m_output(hop, T{0})
     {
     }
 
@@ -70,94 +70,94 @@ class BinByBinShifter
     {
         constexpr T pi = std::numbers::pi_v<T>;
         const auto wrap = [](const T a) { return a - 2 * pi * std::round(a / (2 * pi)); };
-        std::shift_left(history_.begin(), history_.end(), static_cast<std::ptrdiff_t>(hop_));
-        std::copy(input, input + hop_, history_.end() - static_cast<std::ptrdiff_t>(hop_));
-        auto time = fft_.valueVector();
-        auto spectrum = fft_.spectrumVector();
-        std::ranges::transform(history_, window_, time.begin(), std::multiplies<T>());
-        fft_.forward(time.data(), spectrum.data());
+        std::shift_left(m_history.begin(), m_history.end(), static_cast<std::ptrdiff_t>(m_hop));
+        std::copy(input, input + m_hop, m_history.end() - static_cast<std::ptrdiff_t>(m_hop));
+        auto time = m_fft.valueVector();
+        auto spectrum = m_fft.spectrumVector();
+        std::ranges::transform(m_history, m_window, time.begin(), std::multiplies<T>());
+        m_fft.forward(time.data(), spectrum.data());
 
-        std::vector<T> magnitude(bins_, T{0});
-        std::vector<T> phase(bins_, T{0});
-        std::vector<T> frequency(bins_, T{0});
-        const T binWidth = 2 * pi / static_cast<T>(size_);
-        for (std::size_t k = 1; k < bins_; ++k)
+        std::vector<T> magnitude(m_bins, T{0});
+        std::vector<T> phase(m_bins, T{0});
+        std::vector<T> frequency(m_bins, T{0});
+        const T binWidth = 2 * pi / static_cast<T>(m_size);
+        for (std::size_t k = 1; k < m_bins; ++k)
         {
             magnitude[k] = std::abs(spectrum[k]);
             phase[k] = std::arg(spectrum[k]);
             const T centre = binWidth * static_cast<T>(k);
-            const T hop = static_cast<T>(hop_);
-            frequency[k] = centre + wrap(phase[k] - previous_[k] - centre * hop) / hop;
-            previous_[k] = phase[k];
+            const T hop = static_cast<T>(m_hop);
+            frequency[k] = centre + wrap(phase[k] - m_previous[k] - centre * hop) / hop;
+            m_previous[k] = phase[k];
         }
 
-        const double exactHop = static_cast<double>(hop_) * std::exp2(static_cast<double>(semitones) / 12.0);
-        const double lead = fraction_;
-        fraction_ += exactHop;
-        const auto newHop = static_cast<std::size_t>(std::lround(fraction_));
-        fraction_ -= static_cast<double>(newHop);
-        const std::size_t distance = hops_.back();
-        hops_.erase(hops_.begin());
-        hops_.push_back(newHop);
-        const std::size_t offset = std::accumulate(hops_.begin(), hops_.end() - 1, std::size_t{0});
+        const double exactHop = static_cast<double>(m_hop) * std::exp2(static_cast<double>(semitones) / 12.0);
+        const double lead = m_fraction;
+        m_fraction += exactHop;
+        const auto newHop = static_cast<std::size_t>(std::lround(m_fraction));
+        m_fraction -= static_cast<double>(newHop);
+        const std::size_t distance = m_hops.back();
+        m_hops.erase(m_hops.begin());
+        m_hops.push_back(newHop);
+        const std::size_t offset = std::accumulate(m_hops.begin(), m_hops.end() - 1, std::size_t{0});
 
         std::vector<std::size_t> peaks;
-        for (std::size_t k = 1; k < bins_; ++k)
+        for (std::size_t k = 1; k < m_bins; ++k)
         {
-            if (magnitude[k] > magnitude[k - 1] && magnitude[k] >= (k + 1 < bins_ ? magnitude[k + 1] : T{0}))
+            if (magnitude[k] > magnitude[k - 1] && magnitude[k] >= (k + 1 < m_bins ? magnitude[k + 1] : T{0}))
             {
                 peaks.push_back(k);
             }
         }
-        const std::vector<T> before = synthesis_;
+        const std::vector<T> before = m_synthesis;
         std::ranges::fill(spectrum, std::complex<T>{});
         std::size_t k = 1;
         for (std::size_t i = 0; i < peaks.size(); ++i)
         {
             const std::size_t peak = peaks[i];
-            const std::size_t last = i + 1 < peaks.size() ? (peak + peaks[i + 1]) / 2 : bins_ - 1;
+            const std::size_t last = i + 1 < peaks.size() ? (peak + peaks[i + 1]) / 2 : m_bins - 1;
             const T peakPhase = before[peak] + static_cast<T>(distance) * frequency[peak];
             for (; k <= last; ++k)
             {
-                synthesis_[k] = wrap(peakPhase + phase[k] - phase[peak]);
-                if (static_cast<double>(k) * exactHop < static_cast<double>(bins_ * hop_))
+                m_synthesis[k] = wrap(peakPhase + phase[k] - phase[peak]);
+                if (static_cast<double>(k) * exactHop < static_cast<double>(m_bins * m_hop))
                 {
-                    spectrum[k] = std::polar(magnitude[k], synthesis_[k]);
+                    spectrum[k] = std::polar(magnitude[k], m_synthesis[k]);
                 }
             }
         }
-        fft_.inverse(spectrum.data(), time.data());
-        const T scale = static_cast<T>(8.0 * exactHop / (3.0 * static_cast<double>(size_ * size_)));
-        for (std::size_t n = 0; n < size_; ++n)
+        m_fft.inverse(spectrum.data(), time.data());
+        const T scale = static_cast<T>(8.0 * exactHop / (3.0 * static_cast<double>(m_size * m_size)));
+        for (std::size_t n = 0; n < m_size; ++n)
         {
-            overlapAdd_[offset + n] += time[n] * window_[n] * scale;
+            m_overlapAdd[offset + n] += time[n] * m_window[n] * scale;
         }
-        const T ratio = static_cast<T>(exactHop / static_cast<double>(hop_));
-        for (std::size_t n = 0; n < hop_; ++n)
+        const T ratio = static_cast<T>(exactHop / static_cast<double>(m_hop));
+        for (std::size_t n = 0; n < m_hop; ++n)
         {
             const T position = static_cast<T>(offset) + static_cast<T>(lead) + static_cast<T>(n) * ratio;
             const auto index = static_cast<std::size_t>(position);
             const T fraction = position - static_cast<T>(index);
-            output_[n] = overlapAdd_[index] + (overlapAdd_[index + 1] - overlapAdd_[index]) * fraction;
+            m_output[n] = m_overlapAdd[index] + (m_overlapAdd[index + 1] - m_overlapAdd[index]) * fraction;
         }
-        std::shift_left(overlapAdd_.begin(), overlapAdd_.end(), static_cast<std::ptrdiff_t>(hops_.front()));
-        std::fill(overlapAdd_.end() - static_cast<std::ptrdiff_t>(hops_.front()), overlapAdd_.end(), T{0});
-        return output_;
+        std::shift_left(m_overlapAdd.begin(), m_overlapAdd.end(), static_cast<std::ptrdiff_t>(m_hops.front()));
+        std::fill(m_overlapAdd.end() - static_cast<std::ptrdiff_t>(m_hops.front()), m_overlapAdd.end(), T{0});
+        return m_output;
     }
 
   private:
-    std::size_t hop_;
-    std::size_t size_;
-    std::size_t bins_;
-    pffft::Fft<T> fft_;
-    std::vector<T> window_;
-    std::vector<T> history_;
-    std::vector<T> previous_;
-    std::vector<T> synthesis_;
-    std::vector<T> overlapAdd_;
-    std::vector<std::size_t> hops_;
-    std::vector<T> output_;
-    double fraction_{0.0};
+    std::size_t m_hop;
+    std::size_t m_size;
+    std::size_t m_bins;
+    pffft::Fft<T> m_fft;
+    std::vector<T> m_window;
+    std::vector<T> m_history;
+    std::vector<T> m_previous;
+    std::vector<T> m_synthesis;
+    std::vector<T> m_overlapAdd;
+    std::vector<std::size_t> m_hops;
+    std::vector<T> m_output;
+    double m_fraction{0.0};
 };
 
 /// Difference of PSSynthesis to BinByBinShifter in dB while the shift changes
@@ -328,7 +328,7 @@ TEST(PitchShift, QualityTableMatchesFftSizes)
 
 TEST(Gain, RampsLinearlyFromPreviousToTarget)
 {
-    khans::GainClass gain;
+    khans::Gain gain;
     gain.setGaindB(0.0);
     const std::vector<float> in(5, 1.0F);
     std::vector<double> out(5);
@@ -343,7 +343,7 @@ TEST(Gain, RampsLinearlyFromPreviousToTarget)
 
 TEST(Gain, SingleSampleBlockDoesNotDivideByZero)
 {
-    khans::GainClass gain;
+    khans::Gain gain;
     gain.setGaindB(-6.0);
     const float in = 1.0F;
     float out = 0.0F;

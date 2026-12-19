@@ -1,16 +1,16 @@
-# PitchShifter (staging)
+# PitchShifter (study)
 
 A two-voice phase vocoder pitch shifter for guitar (time stretch by phase accumulation, overlap-add, resample back to the
-block size) built on pffft, plus its verification and a comparison with `Spectral/PhaseVocoderPitcher.h`. The code lives
-here until it matches the AbacDsp standards; then it moves to `src/includes/Spectral/` and the tests to `test/`.
+block size) built on pffft, plus its verification. Its method is the one of the library class
+`src/includes/Spectral/PhaseVocoderPitchShifter.h`, whose tests are in `test/Spectral/`.
 
 Based on Flanagan and Golden 1966, Dolson 1986, Laroche and Dolson 1999, Puckette 1995, Zoelzer DAFX. The
 target is a guitar, so nothing below 50 to 60 Hz matters: DC and Nyquist bins are discarded.
 
 ## Quick start
 
-`./generate.sh` builds `PitchShifterExplore` and `PhaseVocoderPitcherAnalysis` (behind `EXPLORE_STUFF`, into the
-gitignored `build/`), runs them, sets up a local `.venv` and renders the PNGs in this folder. Plot data goes to
+`./generate.sh` builds `PitchShifterExplore` (behind `EXPLORE_STUFF`, into the
+gitignored `build/`), runs it, sets up a local `.venv` and renders the PNGs in this folder. Plot data goes to
 `generated/`, listening files to `audio/` (gitignored). Guitar recordings from `guitar-samples/` are processed when present.
 
     build/documentation/PitchShifter/PitchShifterTests    # GoogleTest, prints pitch error / SNR / level per case
@@ -20,12 +20,10 @@ gitignored `build/`), runs them, sets up a local `.venv` and renders the PNGs in
 
 | File | Purpose |
 |---|---|
-| `PitchShifterClasses.h` | `PSAnalysis<T>`, `PSSynthesis<T>` (float or double, one analysis feeds any number of syntheses) |
-| `KhansVoice.h`, `GainClass.h` | two voices with a gain ramp per block, `Quality` levels |
+| `PitchShifter.h` | `PSAnalysis<T>`, `PSSynthesis<T>` (float or double, one analysis feeds any number of syntheses) |
+| `KhansVoice.h` | two voices with a gain ramp per block, `Quality` levels |
 | `PitchShifterMeasure.h` | test signals (sine, saw, square) and the measurements shared by tests and plots |
 | `PitchShifterTests.cpp`, `PitchShifterBench.cpp`, `PitchShifterExplore.cpp` | verification, cost, plots and audio |
-| `PhaseVocoderPitcherAnalysis.cpp`, `LibraryPitcher.*` | measures the library class with the same metrics |
-| `PitchShifterCompare.cpp`, `NewPitcher.*` | the old library class against `PhaseVocoderPitchShifter` |
 
 ## How it works
 
@@ -40,7 +38,8 @@ of `2^(s/12)`. Frames start on whole samples: the distance is rounded, the remai
 starts at the matching fractional position. The phase advances by the distance to the frame before. Shifting up, the
 bins that would land above Nyquist are left out, so they cannot fold back. `process()` does not allocate.
 
-In `float` the trigonometry is the polynomials of `src/includes/Numbers/FastTrig.h` (Abramowitz and Stegun), `double` uses `std::`. The test
+In `float` the trigonometry is the polynomials of `src/includes/Numbers/FastTrig.h` (Abramowitz and Stegun),
+`double` uses `std::`. The test
 `SameOutputAsTheMethodWrittenOutBinByBin` holds the output against the method written out bin by bin while the shift
 changes: below -230 dB in `double`, and -68 to -108 dB in `float`, where rounding accumulates differently.
 
@@ -97,50 +96,24 @@ Median time per block (one analysis, two voices, Apple silicon with NEON), about
 
 At block 64 (1333 us) that is below 1 %.
 
-## PhaseVocoderPitcher.h
+## The library class
 
-The library class (FFT 4096, hop 512, peaks moved with their regions by whole bins) measured with the same signals,
-behind `LibraryPitcher` because its global-namespace `pffft.h` use cannot share a translation unit with `pffft.hpp`.
+`PhaseVocoderPitchShifter<NumVoices>` differs from the classes here in three points:
 
-### Quality
+- FFT size and hop are constructor arguments (default 1280 and 128), and it buffers the hop itself, so it takes blocks
+  of any size. The latency is exactly the FFT size.
+- It reads the stretched signal back by cubic (Lagrange) interpolation, not linear.
+- It is `float` only and uses `pffft.h`.
 
-Harmonic SNR over the shifts -12 to +12 (dB):
+A sine shifted +7 semitones at FFT 1280: the strongest other component is at most -65 dB up to 4 kHz input and -49 dB
+up to 8 kHz. One instance at block 16 takes at most about 1 % of the block time on Apple silicon (the call that runs
+the FFT).
 
-| | sine 110 | saw 110 | saw 220 |
-|---|---|---|---|
-| PhaseVocoderPitcher | 42 to 57 | 43 to 50 | 43 to 48 |
-| KhansVoice high | 42 to 57 | 31 to 48 | 41 to 48 |
+## Limits of the method
 
-![Library class, shift sweep](pvp_shift.png)
-
-The level of a sine is within 1.7 dB of the input. Over 90 s of run time the SNR stays at 42 dB (sine 220 Hz, +7).
-
-### Processing spikes
-
-The frame is not 4096 samples apart: an FFT of 4096 is computed every 512 samples inside `step()`, in one call. A call
-that does not reach the hop costs 0.1 us, the call that does costs about 170 to 220 us (a 4096 FFT pair and the per-bin
-work for 2049 bins).
-
-![Time per call, block 64](pvp_timing.png)
-
-| block | median | mean | max | budget | max / budget |
-|---|---|---|---|---|---|
-| 64 | 0.12 us | 11.5 us | 174 us | 1333 us | 13 % |
-| 128 | 0.25 us | 23.6 us | 194 us | 2667 us | 7.3 % |
-| 256 | 77 us | 48 us | 221 us | 5333 us | 4.1 % |
-
-At block 64 the mean is about twice the cost of two KhansVoice voices at high (6 us) and the peak is 15 times the mean.
-On a CPU five times slower the spike would be 65 % of a 64-sample block. The latency is 4096 samples (85 ms), against
-`N - hop` (1152 samples, 24 ms at high) here.
-
-## Open points before the move to `src/includes/`
-
-- Standards: the headers are C++17 with `std::vector`; AbacDsp wants C++20 concepts instead of `static_assert`, `std::span`,
-  block sizes as template parameters, no allocation after construction (`setQuality()` reallocates), `const` locals.
-- `pffft.hpp` and `pffft.h` cannot be used together in one translation unit (the library class needs the latter).
 - Large upward shifts with few frames: at +24 the frames are `4 * hop` apart, which leaves little or no overlap. Sine
-  440 Hz at +24, block 64 / 128 / 256: high 45 / 24 / 3 dB, mid 45 / 13 / 0 dB, low 45 / 5 / -2 dB, and the level rises
-  by up to 4 dB.
+  440 Hz at +24 here, block 64 / 128 / 256: high 45 / 24 / 3 dB, mid 45 / 13 / 0 dB, low 45 / 5 / -2 dB, and the level
+  rises by up to 4 dB.
 - Rounding the frame distance to whole samples modulates the overlap-add slightly, which adds to the spurious lines
   of a shifted sine.
 - Low notes need the high level or a longer FFT: about 3 bins per harmonic spacing, E2 needs an FFT of 1750.
@@ -160,8 +133,6 @@ were checked (RMS within 0.1 dB of the source), the sound was not.
   Processing 7(3), 1999, doi:10.1109/89.759041
 - J. Laroche, M. Dolson, "New phase-vocoder techniques for pitch-shifting, harmonizing and other exotic effects",
   IEEE WASPAA 1999, doi:10.1109/ASPAA.1999.810857
-- S. Bernsee, "Pitch Shifting Using The Fourier Transform", <https://www.dspdimension.com> (the source of the
-  frequency estimate used by the library class)
 - M. Abramowitz, I. A. Stegun, "Handbook of Mathematical Functions", 1964, 4.3.97, 4.3.99, 4.4.49,
   <https://en.wikipedia.org/wiki/Abramowitz_and_Stegun>
 - pffft: <https://bitbucket.org/jpommier/pffft>

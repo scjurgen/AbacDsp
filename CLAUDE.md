@@ -105,6 +105,7 @@ All are git submodules (see `.gitmodules`).
 ## Code Style
 
 Float-based by default; templates for type flexibility; block operations preferred over sample-by-sample.
+Member variables are prefixed `m_`, never suffixed `_`.
 
 ### Realtime
 dsp code is realtime, no allocations (if really needed we implement our own memory handling with a pool)

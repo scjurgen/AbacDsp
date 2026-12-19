@@ -1,14 +1,40 @@
 #pragma once
 
-#include "GainClass.h"
-#include "PitchShifterClasses.h"
-
 #include <array>
 #include <cstddef>
 #include <optional>
 
+#include "PitchShifter.h"
+
 namespace khans
 {
+
+class Gain
+{
+  public:
+    void setGaindB(const double gaindB) noexcept
+    {
+        m_target = std::pow(10.0, gaindB / 20.0);
+    }
+
+    template <typename In, typename Out>
+    void process(const In* in, Out* out, const std::size_t count) noexcept
+    {
+        const double step = count > 1 ? (m_target - m_previous) / static_cast<double>(count - 1) : 0.0;
+        std::transform(in, in + count, out,
+                       [gain = m_previous, step](const In x) mutable
+                       {
+                           const double y = gain * static_cast<double>(x);
+                           gain += step;
+                           return static_cast<Out>(y);
+                       });
+        m_previous = m_target;
+    }
+
+  private:
+    double m_target{0.0};
+    double m_previous{0.0};
+};
 
 /// Number of overlapping frames per quality level. The FFT size is blockSize * frames:
 /// 768, 1024 and 1280 for the block sizes 64, 128 and 256.
@@ -33,43 +59,49 @@ class KhansVoice
 {
   public:
     explicit KhansVoice(const std::size_t blockSize, const Quality quality = Quality::Medium)
-        : blockSize_(blockSize)
-        , frames_(overlapFrames(quality, blockSize))
+        : m_blockSize(blockSize)
+        , m_frames(overlapFrames(quality, blockSize))
     {
-        engine_.emplace(blockSize_, frames_);
+        m_engine.emplace(m_blockSize, m_frames);
     }
 
     /// Reallocates when the setup changes, do not call from the audio thread.
     void setQuality(const Quality quality, const std::size_t blockSize)
     {
         const std::size_t frames = overlapFrames(quality, blockSize);
-        if (frames != frames_ || blockSize != blockSize_)
+        if (frames != m_frames || blockSize != m_blockSize)
         {
-            engine_.emplace(blockSize, frames);
-            blockSize_ = blockSize;
-            frames_ = frames;
+            m_engine.emplace(blockSize, frames);
+            m_blockSize = blockSize;
+            m_frames = frames;
         }
     }
 
     void setGaindB(const double voice1dB, const double voice2dB) noexcept
     {
-        gain1_.setGaindB(voice1dB);
-        gain2_.setGaindB(voice2dB);
+        m_gain1.setGaindB(voice1dB);
+        m_gain2.setGaindB(voice2dB);
     }
 
     /// Process one block of blockSize() samples.
     template <typename In, typename Out>
     void process(const In* in, Out* out1, Out* out2, const T semitones1, const T semitones2)
     {
-        engine_->analysis.process(in);
-        engine_->voice1.process(engine_->analysis, semitones1);
-        engine_->voice2.process(engine_->analysis, semitones2);
-        gain1_.process(engine_->voice1.output().data(), out1, blockSize_);
-        gain2_.process(engine_->voice2.output().data(), out2, blockSize_);
+        m_engine->analysis.process(in);
+        m_engine->voice1.process(m_engine->analysis, semitones1);
+        m_engine->voice2.process(m_engine->analysis, semitones2);
+        m_gain1.process(m_engine->voice1.output().data(), out1, m_blockSize);
+        m_gain2.process(m_engine->voice2.output().data(), out2, m_blockSize);
     }
 
-    [[nodiscard]] std::size_t blockSize() const noexcept { return blockSize_; }
-    [[nodiscard]] std::size_t fftSize() const noexcept { return blockSize_ * frames_; }
+    [[nodiscard]] std::size_t blockSize() const noexcept
+    {
+        return m_blockSize;
+    }
+    [[nodiscard]] std::size_t fftSize() const noexcept
+    {
+        return m_blockSize * m_frames;
+    }
 
   private:
     struct Engine
@@ -85,11 +117,11 @@ class KhansVoice
         PSSynthesis<T> voice2;
     };
 
-    std::size_t blockSize_;
-    std::size_t frames_;
-    std::optional<Engine> engine_;
-    GainClass gain1_;
-    GainClass gain2_;
+    std::size_t m_blockSize;
+    std::size_t m_frames;
+    std::optional<Engine> m_engine;
+    Gain m_gain1;
+    Gain m_gain2;
 };
 
 } // namespace khans
