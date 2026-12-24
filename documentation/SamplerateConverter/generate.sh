@@ -38,4 +38,4 @@ for cls in push pull; do
   done
 done
 
-echo "Done: PNGs in $SCRIPT_DIR, WAVs (for listening) and .txt data (incl. sr_snr_table.txt) in $DATA_DIR"
+echo "Done: PNGs in $SCRIPT_DIR, WAVs (for listening) and .txt data (incl. sr_spur_table.txt and sr_gain_table.txt) in $DATA_DIR"

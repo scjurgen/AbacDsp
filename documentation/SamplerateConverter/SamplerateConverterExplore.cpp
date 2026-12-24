@@ -1,12 +1,10 @@
-// Verification plots for src/includes/SamplerateConverter/: SrPullConverter and
-// SrPushConverter, the pull- and push-model callers over the shared SincFilter-based
-// resampling core - aliasing spectrograms and a quantified alias-to-fundamental SNR
-// table across ratio and filter choice, for all six shipped sinc kernels. Writes into
-// the directory given as argv[1]; see README.md.
+// Verification plots for SrPullConverter and SrPushConverter: sweep spectrograms and a
+// spur and gain table across ratio and sinc kernel. Writes into argv[1]; see README.md.
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -39,9 +37,8 @@ struct FilterEntry
     std::shared_ptr<AbacDsp::SincFilter> filter;
 };
 
-// All six sinc kernels shipped in src/includes/Filters/Sinc/, by their actual
-// identifiers (not filenames): the short one used by tapelooper/organicchorus, and five
-// wider ones trading processing cost for stopband depth.
+// Six of the kernels in src/includes/Filters/Sinc/, named by identifier: the short sinc4
+// and five wider ones that trade processing cost for stopband depth.
 [[nodiscard]] std::vector<FilterEntry> makeFilterSet()
 {
     return {
@@ -54,28 +51,37 @@ struct FilterEntry
     };
 }
 
-[[nodiscard]] std::vector<float> makeSweepTone(const float startHz, const float endHz, const size_t numFrames)
+// Input frames past the rendered range, so that the converter never runs out of source.
+constexpr size_t kInputPadFrames = 8192;
+
+[[nodiscard]] size_t inputFramesFor(const float ratio, const size_t outFrames)
 {
-    std::vector<float> tone(numFrames);
-    float phase = 0.f;
-    for (size_t i = 0; i < numFrames; ++i)
+    return static_cast<size_t>(std::lround(static_cast<double>(outFrames) / static_cast<double>(ratio)));
+}
+
+// Sweeps over sweepFrames and then holds endHz for the padding. The phase is a wrapped
+// double: an unwrapped float loses the low bits of each step and distorts the tone.
+[[nodiscard]] std::vector<float> makeSweepTone(const float startHz, const float endHz, const size_t sweepFrames)
+{
+    constexpr double twoPi = 2.0 * std::numbers::pi;
+    std::vector<float> tone(sweepFrames + kInputPadFrames);
+    double phase = 0.0;
+    for (size_t i = 0; i < tone.size(); ++i)
     {
-        const float frac = numFrames > 1 ? static_cast<float>(i) / static_cast<float>(numFrames - 1) : 0.f;
-        const float hz = startHz + (endHz - startHz) * frac;
-        tone[i] = std::sin(phase);
-        phase += 2.f * std::numbers::pi_v<float> * hz / kSampleRate;
+        const double frac = std::min(1.0, static_cast<double>(i) / static_cast<double>(sweepFrames));
+        const double hz = static_cast<double>(startHz) + static_cast<double>(endHz - startHz) * frac;
+        tone[i] = static_cast<float>(std::sin(phase));
+        phase = std::fmod(phase + twoPi * hz / static_cast<double>(kSampleRate), twoPi);
     }
     return tone;
 }
 
-// Feeds a linear-sweep (or, with startHz==endHz, constant-tone) input through
-// SrPushConverter in one fetchBlock() call at a static ratio (no glide - isolates the
-// base-ratio resampler, same isolation DelaysExplore.cpp applies to its own sweep).
+// Renders through SrPushConverter in one fetchBlock() call at a static ratio. The sweep
+// spans exactly the input that the desired output consumes.
 [[nodiscard]] std::vector<float> renderPushSweep(const std::shared_ptr<AbacDsp::SincFilter>& filter, const float ratio,
                                                  const float startHz, const float endHz, const size_t desiredOutFrames)
 {
-    const auto inFrames = static_cast<size_t>(static_cast<float>(desiredOutFrames) / ratio) + 8192;
-    const auto in = makeSweepTone(startHz, endHz, inFrames);
+    const auto in = makeSweepTone(startHz, endHz, inputFramesFor(ratio, desiredOutFrames));
 
     AbacDsp::SrPushConverter<1> conv(filter);
     std::vector<float> out(desiredOutFrames + 8192);
@@ -84,16 +90,13 @@ struct FilterEntry
     return out;
 }
 
-// Same input/ratio/output contract as renderPushSweep(), but drives SrPullConverter:
-// the whole precomputed sweep is served through one callback (matching
-// SrPullConverter_test.cpp's own makeCallback pattern) and the full desired output is
-// requested in a single fetchBlock() call.
+// Same contract as renderPushSweep(), through SrPullConverter: one callback serves the
+// whole sweep and one fetchBlock() call requests the whole output.
 [[nodiscard]] std::vector<float> renderPullSweep(const std::shared_ptr<const AbacDsp::SincFilter>& filter,
                                                  const float ratio, const float startHz, const float endHz,
                                                  const size_t desiredOutFrames)
 {
-    const auto inFrames = static_cast<size_t>(static_cast<float>(desiredOutFrames) / ratio) + 8192;
-    const auto in = makeSweepTone(startHz, endHz, inFrames);
+    const auto in = makeSweepTone(startHz, endHz, inputFramesFor(ratio, desiredOutFrames));
 
     AbacDsp::SrPullConverter conv(filter);
     std::vector<float> out(desiredOutFrames);
@@ -113,10 +116,8 @@ struct FilterEntry
     return out;
 }
 
-// SimpleSpectrogram's worker queue silently drops a frame fed while full (fine for its
-// realtime UI use case, not for a batch capture) - poll queueHasRoom() before every feed
-// to avoid that. sampleRate must be the render's true resulting rate (kSampleRate*ratio),
-// not the input's nominal kSampleRate - see README.md's "Generating the data" section.
+// SimpleSpectrogram silently drops frames fed while its queue is full, so poll
+// queueHasRoom() first. sampleRate is the output rate, kSampleRate * ratio.
 void writeSpectrogramGrid(std::ofstream& out, const std::vector<float>& audio, const float sampleRate,
                           const unsigned fftLength)
 {
@@ -172,7 +173,7 @@ void writeAliasingSpectrograms(const std::string& outDir)
     for (size_t r = 0; r < kSpectrogramRatios.size(); ++r)
     {
         const float ratio = kSpectrogramRatios[r];
-        const float outRate = kSampleRate * ratio; // true resulting rate; see writeSpectrogramGrid()
+        const float outRate = kSampleRate * ratio;
 
         for (const auto& entry : filters)
         {
@@ -191,122 +192,157 @@ void writeAliasingSpectrograms(const std::string& outDir)
     }
 }
 
-// ---- Alias-to-fundamental SNR, full ratio sweep x all six filters ----
+// ---- Spur level and tone gain, full ratio sweep x all six filters ----
 
-// A probe fixed to one real frequency is either far below every ratio's own passband (no
-// aliasing ever shows: 1000Hz, tried first) or far into the stopband at the low-ratio end
-// (attenuated below the noise floor, leaving no real peak to measure: 8000Hz, tried second,
-// gave unstable, non-monotonic-in-filter-width numbers). Probing at a fixed fraction of each
-// ratio's own new Nyquist instead always sits in the transition band under test.
-constexpr float kSnrProbeFraction = 0.9f;
+// The probe follows the lower of the two Nyquist frequencies, so it stays in the output band.
+constexpr float kProbeFraction = 0.9f;
 
-[[nodiscard]] constexpr float snrProbeHzForRatio(const float ratio)
+// At 0.1, 0.2, 0.5 and 1.0 every image of a tone folds onto the tone itself, as 48000 Hz is
+// a multiple of the output rate. 0.101, 0.19, 0.55 and 1.03 stand in for them.
+constexpr auto kTableRatios = std::to_array<float>(
+    {0.101f, 0.19f, 0.3f, 0.4f, 0.55f, 0.6f, 0.7f, 0.8f, 0.9f, 1.03f, 1.5f, 2.f, 2.5f, 3.f, 3.5f, 4.f});
+
+[[nodiscard]] constexpr float probeHzForRatio(const float ratio)
 {
     const float nyquist = kSampleRate * 0.5f * (ratio < 1.f ? ratio : 1.f);
-    return kSnrProbeFraction * nyquist;
+    return kProbeFraction * nyquist;
 }
 
-constexpr size_t kSnrFftLength = 8192;
-constexpr float kSnrGuardHz = 50.f;       // excluded around the fundamental peak when hunting the alias peak
-constexpr size_t kSnrWarmupFrames = 8192; // skipped: past the FIR startup transient
-constexpr size_t kSnrAnalysisFrames = kSnrFftLength * 16; // averaged across many overlapping windows
-constexpr auto kSnrOutFrames = kSnrWarmupFrames + kSnrAnalysisFrames;
+constexpr size_t kFftLength = 8192;
+// Excluded to each side of the tone: the window's main lobe reaches 7 bins.
+constexpr size_t kGuardBins = 8;
+constexpr size_t kWarmupFrames = 8192;              // skipped: past the FIR startup transient
+constexpr size_t kAnalysisFrames = kFftLength * 16; // averaged across many overlapping windows
+constexpr auto kTableOutFrames = kWarmupFrames + kAnalysisFrames;
 
-// Fundamental/alias found on a Welch-averaged spectrum (FFTResponse::analyse), not one FFT
-// window: a single window lands at an arbitrary phase of the beating between the probe and any
-// nearby spurious component, making a one-shot ratio swing wildly and non-reproducibly.
-// sampleRate is the audio's true resulting rate (see writeSpectrogramGrid()).
-[[nodiscard]] float measureSnrDb(const std::vector<float>& audio, const float sampleRate)
+// 7-term cosine-sum window with side lobes at -180 dB, doi:10.1109/ICASSP.2001.940309.
+constexpr auto kWindowTerms =
+    std::to_array<double>({2.712203605850388e-1, 4.334446123274422e-1, 2.180041228929303e-1, 6.578534329560609e-2,
+                           1.076186730534183e-2, 7.700127105808265e-4, 1.368088305992921e-5});
+
+[[nodiscard]] std::vector<double> makeWindow()
 {
-    if (audio.size() <= kSnrWarmupFrames + kSnrFftLength)
+    std::vector<double> window(kFftLength);
+    for (size_t n = 0; n < window.size(); ++n)
     {
-        return 0.f;
-    }
-    const std::vector steady(audio.begin() + static_cast<std::ptrdiff_t>(kSnrWarmupFrames), audio.end());
-    const auto mag = AbacDsp::FFTResponse::analyse<1, 0>(steady, kSnrFftLength);
-    if (mag.empty())
-    {
-        return 0.f;
-    }
-
-    const auto peakIt = std::max_element(mag.begin(), mag.end());
-    const auto peakIdx = static_cast<size_t>(std::distance(mag.begin(), peakIt));
-    const float peakMag = *peakIt;
-
-    const auto binHz = sampleRate / static_cast<float>(kSnrFftLength);
-    const auto guardBins = static_cast<size_t>(kSnrGuardHz / binHz) + 1;
-
-    float aliasMag = 0.f;
-    for (size_t i = 0; i < mag.size(); ++i)
-    {
-        const bool inGuardBand = i + guardBins >= peakIdx && i <= peakIdx + guardBins;
-        if (!inGuardBand)
+        const double phase = 2.0 * std::numbers::pi * static_cast<double>(n) / static_cast<double>(window.size());
+        double sign = 1.0;
+        for (size_t k = 0; k < kWindowTerms.size(); ++k)
         {
-            aliasMag = std::max(aliasMag, mag[i]);
+            window[n] += sign * kWindowTerms[k] * std::cos(static_cast<double>(k) * phase);
+            sign = -sign;
         }
     }
-    if (peakMag <= 0.f || aliasMag <= 0.f)
-    {
-        return 160.f; // no measurable second peak: treat as clean
-    }
-    return 20.f * std::log10(peakMag / aliasMag);
+    return window;
 }
 
-[[nodiscard]] std::vector<float> snrRatioSweep()
+// Welch average of the magnitude spectrum in double precision; the DC bin stays zero.
+[[nodiscard]] std::vector<double> averageSpectrum(const std::vector<float>& audio)
 {
-    std::vector<float> ratios;
-    for (float r = 0.1f; r <= 1.0001f; r += 0.1f)
+    const auto window = makeWindow();
+    AbacDsp::KissFft<double> fft(kFftLength, false);
+    std::vector<std::complex<double>> frame(kFftLength);
+    std::vector<std::complex<double>> spectrum(kFftLength);
+    std::vector<double> sum(kFftLength / 2, 0.0);
+    for (size_t start = kWarmupFrames; start + kFftLength <= audio.size(); start += kFftLength / 4)
     {
-        ratios.push_back(r);
+        for (size_t i = 0; i < kFftLength; ++i)
+        {
+            frame[i] = window[i] * static_cast<double>(audio[start + i]);
+        }
+        fft.compute(frame.data(), spectrum.data());
+        for (size_t i = 1; i < sum.size(); ++i)
+        {
+            sum[i] += std::abs(spectrum[i]);
+        }
     }
-    for (float r = 1.5f; r <= 4.0001f; r += 0.5f)
-    {
-        ratios.push_back(r);
-    }
-    return ratios;
+    return sum;
 }
 
-void writeSnrTable(const std::string& outDir)
+// Both relative to the input tone, which has unit amplitude.
+struct ToneMeasurement
 {
-    const auto filters = makeFilterSet();
-    const auto ratios = snrRatioSweep();
+    float gainDb{};
+    float spurDb{};
+};
 
-    std::ofstream out(outDir + "/sr_snr_table.txt");
+// The reference is an exact unit sine at the same frequency and rate, so the window's
+// scalloping cancels. The spur is the strongest bin outside the tone's main lobe.
+[[nodiscard]] ToneMeasurement measureTone(const std::vector<float>& audio, const float toneHz, const float sampleRate)
+{
+    const auto mag = averageSpectrum(audio);
+    std::vector<float> ideal(audio.size());
+    const double cyclesPerSample = static_cast<double>(toneHz) / static_cast<double>(sampleRate);
+    for (size_t i = 0; i < ideal.size(); ++i)
+    {
+        const double cycles = std::fmod(cyclesPerSample * static_cast<double>(i), 1.0);
+        ideal[i] = static_cast<float>(std::sin(2.0 * std::numbers::pi * cycles));
+    }
+    const auto reference = averageSpectrum(ideal);
+
+    const auto peakIt = std::ranges::max_element(reference);
+    const auto peakIdx = static_cast<size_t>(std::distance(reference.begin(), peakIt));
+    double toneMag = 0.0;
+    double spurMag = 0.0;
+    for (size_t i = 0; i < mag.size(); ++i)
+    {
+        const bool inGuardBand = i + kGuardBins >= peakIdx && i <= peakIdx + kGuardBins;
+        auto& strongest = inGuardBand ? toneMag : spurMag;
+        strongest = std::max(strongest, mag[i]);
+    }
+    const auto relativeDb = [&](const double value)
+    { return static_cast<float>(20.0 * std::log10(std::max(value, 1e-12) / *peakIt)); };
+    return {relativeDb(toneMag), relativeDb(spurMag)};
+}
+
+[[nodiscard]] std::ofstream openTable(const std::string& path, const std::vector<FilterEntry>& filters)
+{
+    std::ofstream out(path);
     out << "ratio";
     for (const auto& entry : filters)
     {
         out << " " << entry.name;
     }
     out << "\n";
-    for (const float ratio : ratios)
+    return out;
+}
+
+void writeToneTables(const std::string& outDir)
+{
+    const auto filters = makeFilterSet();
+    auto spurOut = openTable(outDir + "/sr_spur_table.txt", filters);
+    auto gainOut = openTable(outDir + "/sr_gain_table.txt", filters);
+    for (const float ratio : kTableRatios)
     {
-        const float outRate = kSampleRate * ratio;
-        const float probeHz = snrProbeHzForRatio(ratio);
-        out << ratio;
+        const float probeHz = probeHzForRatio(ratio);
+        spurOut << ratio;
+        gainOut << ratio;
         for (const auto& entry : filters)
         {
-            const auto audio = renderPushSweep(entry.filter, ratio, probeHz, probeHz, kSnrOutFrames);
-            out << " " << measureSnrDb(audio, outRate);
+            const auto audio = renderPushSweep(entry.filter, ratio, probeHz, probeHz, kTableOutFrames);
+            const auto [gainDb, spurDb] = measureTone(audio, probeHz, kSampleRate * ratio);
+            spurOut << " " << spurDb;
+            gainOut << " " << gainDb;
         }
-        out << "\n";
+        spurOut << "\n";
+        gainOut << "\n";
     }
 }
 
-// Spot-checks that SrPullConverter's SNR matches SrPushConverter's at a couple of
-// ratios (printed, not plotted) - the SNR table above uses SrPushConverter throughout
-// for readability (see README.md), and this confirms that choice doesn't hide a
-// per-class difference.
+// The table uses SrPushConverter only; this prints both classes at two ratios to show
+// that SrPullConverter measures the same.
 void printPullPushSpotCheck()
 {
     const auto filters = makeFilterSet();
-    for (const float ratio : {0.1f, 2.0f})
+    for (const float ratio : {0.101f, 2.0f})
     {
-        const float outRate = kSampleRate * ratio;
-        const float probeHz = snrProbeHzForRatio(ratio);
-        const auto pushAudio = renderPushSweep(filters[0].filter, ratio, probeHz, probeHz, kSnrOutFrames);
-        const auto pullAudio = renderPullSweep(filters[0].filter, ratio, probeHz, probeHz, kSnrOutFrames);
-        std::cout << "spot check ratio=" << ratio << " sinc4 push SNR=" << measureSnrDb(pushAudio, outRate)
-                  << "dB pull SNR=" << measureSnrDb(pullAudio, outRate) << "dB\n";
+        const float probeHz = probeHzForRatio(ratio);
+        const auto pushAudio = renderPushSweep(filters[0].filter, ratio, probeHz, probeHz, kTableOutFrames);
+        const auto pullAudio = renderPullSweep(filters[0].filter, ratio, probeHz, probeHz, kTableOutFrames);
+        const auto push = measureTone(pushAudio, probeHz, kSampleRate * ratio);
+        const auto pull = measureTone(pullAudio, probeHz, kSampleRate * ratio);
+        std::cout << "spot check ratio=" << ratio << " sinc4 push spur=" << push.spurDb << "dB gain=" << push.gainDb
+                  << "dB, pull spur=" << pull.spurDb << "dB gain=" << pull.gainDb << "dB\n";
     }
 }
 }
@@ -316,9 +352,8 @@ int main(int argc, char* argv[])
     const std::string outDir = argc > 1 ? argv[1] : ".";
 
     writeAliasingSpectrograms(outDir);
-    writeSnrTable(outDir);
+    writeToneTables(outDir);
     printPullPushSpotCheck();
 
-    std::cout << "SamplerateConverterExplore: wrote spectrogram grids/WAVs and sr_snr_table.txt into " << outDir
-              << std::endl;
+    std::cout << "SamplerateConverterExplore: wrote spectrogram grids/WAVs and the tables into " << outDir << std::endl;
 }
