@@ -48,8 +48,11 @@ zero speed.
 Swept tone. A sine sweep from 50 Hz to 20 kHz over 4 s passes through a fixed 500 sample delay
 with each modulation setting. The unmodulated delay is one clean ridge. Flutter and wow broaden it
 into FM sidebands that grow toward the top of the sweep, as they must for a fixed modulation
-depth, and there is no mirrored or aliased ridge in any panel. The sidebands stay in a band
-around the ridge, with a slightly lifted floor at the top of the sweep.
+depth, and there is no mirrored or aliased ridge in any panel. With flutter on, weak copies of
+that band also appear at multiples of 750 Hz from the ridge: the delay is updated every
+`TileSize` samples (64 here, at 48 kHz) and interpolated linearly in between. Their median level
+in the flutter panel from 0.8 s on is 56 dB below the tone at 750 Hz, 70 dB at 1.5 kHz and
+83 dB at 3 kHz.
 
 ![Swept tone during a retune from 200 to 6000 samples](wd_sweep_retune.png)
 

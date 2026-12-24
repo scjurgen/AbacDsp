@@ -7,7 +7,6 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
-#include <numbers>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -48,8 +47,7 @@ using Tape = AbacDsp::VariSpeedTapeDelay<kTapeBufferSize, 1, 1, kTileSize>;
     }
 
     std::vector<float> out(numTiles * kTileSize);
-    float phase = 0.f;
-    const float phaseInc = 2.f * std::numbers::pi_v<float> * probeHz / kSampleRate;
+    TestSine sine{kSampleRate};
     for (size_t t = 0; t < numTiles; ++t)
     {
         std::array<float, kTileSize> tileOut{};
@@ -59,8 +57,7 @@ using Tape = AbacDsp::VariSpeedTapeDelay<kTapeBufferSize, 1, 1, kTileSize>;
         std::array<float, kTileSize> tileIn{};
         for (float& s : tileIn)
         {
-            s = std::sin(phase);
-            phase += phaseInc;
+            s = sine.next(probeHz);
         }
         tape.feed(tileIn);
     }
@@ -177,8 +174,7 @@ using GlideTape = AbacDsp::VariSpeedTapeDelay<kRatioGlideBufferSize, 1, 1, kTile
     const auto tilesPerStep = static_cast<size_t>(kRatioGlideStepSeconds * kSampleRate) / kTileSize;
     const auto numTiles = tilesPerStep * static_cast<size_t>(kRatioGlideSteps);
     std::vector<float> out(numTiles * kTileSize);
-    float phase = 0.f;
-    const float phaseInc = 2.f * std::numbers::pi_v<float> * kRatioGlideProbeHz / kSampleRate;
+    TestSine sine{kSampleRate};
     for (int step = 0; step < kRatioGlideSteps; ++step)
     {
         const float frac = static_cast<float>(step) / static_cast<float>(kRatioGlideSteps - 1);
@@ -194,8 +190,7 @@ using GlideTape = AbacDsp::VariSpeedTapeDelay<kRatioGlideBufferSize, 1, 1, kTile
             std::array<float, kTileSize> tileIn{};
             for (float& s : tileIn)
             {
-                s = std::sin(phase);
-                phase += phaseInc;
+                s = sine.next(kRatioGlideProbeHz);
             }
             tape.feed(tileIn);
         }

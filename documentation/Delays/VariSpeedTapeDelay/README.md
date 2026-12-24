@@ -2,8 +2,7 @@
 
 Checks `VariSpeedTapeDelay` (`src/includes/Delays/`): the pitch wobble that wow and flutter
 bake into the recording, its octave-based transport-speed glide, and the aliasing of its
-write-side resampler, including a measured SNR table that settled organicchorus's own filter
-choice.
+write-side resampler, including a measured SNR table that compares two resampling filters.
 
 `../generate.sh` builds `VariSpeedTapeDelayExplore.cpp` together with the other two explore
 programs, runs it, and renders every PNG here. Intermediate data (`.txt` plot series,
@@ -41,39 +40,46 @@ written at an effective 4800 samples per second (Nyquist 2400 Hz) and the sweep 
 to the true ascending ridge there is a mirrored descending one from 4800 Hz and a zigzag of
 further images up to 24 kHz. Both filters show it identically: the deeper stopband of
 `sinc_69_768` does not remove it, so at this ratio the alias does not come from the FIR table.
-The same pair exists for ratios 0.25, 0.5 and 1.5 (`td_aliasing_writeside_<ratio>.png`).
+Images also appear at the other ratios (`td_aliasing_writeside_<ratio>.png`) and get weaker as
+the ratio rises: the strongest at one second into the sweep is 42 dB below the tone at ratio
+0.25 and 65 dB at 0.5, with both filters. At ratio 1.5 one image remains near the top of the
+band, 77 dB below the tone with `sinc4` and 104 dB with `sinc_69_768`.
 
 ![Aliasing, write-side transport, ratio 0.99, sinc4 vs. sinc_69_768](td_aliasing_writeside_0.99.png)
 
 Aliasing at a mild ratio, as a control. At ratio 0.99 the same sweep stays far below Nyquist and
-shows one clean ridge in both filters, with only faint texture around it. The aliasing is a
-property of how extreme the ratio is, not a flaw at every ratio.
+shows one ridge in both filters. Weak lines run beside it, about 80 dB down at 400 to 800 Hz from
+it. More than 1.5 kHz away everything is at least 100 dB down, including a faint pair that starts
+near 13.5 kHz with `sinc4`. The aliasing is a property of how extreme the ratio is, not a flaw at
+every ratio.
 
 ![Aliasing, VariSpeedTapeDelay, constant 1000Hz probe, ratio 1.0->0.1](td_aliasing_ratioglide.png)
 
 Aliasing against ratio, quantified. A constant 1000 Hz probe is fed while the ratio steps from
 1.0 down to 0.1 in ten stages, each held for one second through the transport's own accel/brake
-glide so it settles before the next step. The tone is clean at 1.0 and an alias becomes visible
-below roughly 0.7: each settled step shows one stable image at its own fixed frequency, folding
-down past Nyquist as the ratio keeps falling. The alias-to-fundamental SNR per step (alias is the
-strongest peak outside a guard band around the fundamental) is:
+glide so it settles before the next step. The tone is clean at 1.0. From 0.9 down each settled
+step shows a set of images at fixed frequencies, which get stronger towards low ratios.
+
+The alias-to-fundamental SNR per step is measured on the second half of each step, in the `.wav`
+files the program writes: spectrum averaged over 8192 sample frames with the 7-term window of the
+[sample rate converter measurements](../../SamplerateConverter/README.md), alias taken as the
+strongest peak more than 8 bins from the fundamental.
 
 | ratio | SNR sinc4 (dB) | SNR sinc_69_768 (dB) |
 |---:|---:|---:|
-| 1.0 | 89.1 | 89.0 |
-| 0.9 | 82.0 | 89.1 |
-| 0.8 | 88.9 | 87.8 |
-| 0.7 | 85.7 | 83.8 |
-| 0.6 | 79.3 | 79.8 |
-| 0.5 | 72.3 | 75.5 |
-| 0.4 | 68.3 | 68.3 |
-| 0.3 | 60.3 | 60.3 |
-| 0.2 | 49.2 | 49.2 |
-| 0.1 | 29.5 | 29.5 |
+| 1.0 | 92.6 | 144.4 |
+| 0.9 | 82.7 | 91.1 |
+| 0.8 | 89.7 | 87.9 |
+| 0.7 | 86.3 | 84.4 |
+| 0.6 | 80.1 | 80.6 |
+| 0.5 | 72.8 | 75.9 |
+| 0.4 | 69.0 | 69.0 |
+| 0.3 | 61.0 | 60.9 |
+| 0.2 | 49.5 | 49.5 |
+| 0.1 | 29.3 | 29.3 |
 
-The degradation is smooth, and stays above 60 dB down to a ratio of 0.3. organicchorus never goes
-below 0.25 (its Tape Speed floor of -24 semitones), and wow and flutter no longer touch the write
-ratio in that fork. Below ratio 0.4 the two filters are identical to 0.1 dB, and `sinc_69_768`
-only helps between 0.9 and 0.5, where both are already above 60 dB. Conclusion: `OrganicChorusImpl.h`
-uses `sinc4`, like tapelooper, because the deeper stopband does not earn its processing cost in
-organicchorus's operating range.
+From ratio 0.8 down the degradation is smooth, and the SNR stays above 60 dB down to a ratio of
+0.3. At 0.4 and below the two filters agree within 0.1 dB. `sinc_69_768` is better by more than
+1 dB only at 1.0, 0.9 and 0.5, where both filters are already above 70 dB, so its deeper stopband
+does not earn its processing cost here. `tapelooper`, the example built on this delay, uses
+`sinc4`.

@@ -17,6 +17,7 @@
 
 #include "AudioFile/SaveWav.h"
 
+#include "../Common/TestSine.h"
 #include "Analysis/Spectrogram.h"
 #include "Delays/WobbleDelay.h"
 #include "Parameters/OctaveGlide.h"
@@ -53,12 +54,11 @@ void configure(Composed& composed, const float ratio, const bool modulated)
 [[nodiscard]] std::vector<float> makeSweep(const float startHz, const float endHz, const size_t numSamples)
 {
     std::vector<float> tone(numSamples);
-    float phase = 0.f;
+    TestSine sine{kHostRate};
     for (size_t i = 0; i < numSamples; ++i)
     {
         const float frac = static_cast<float>(i) / static_cast<float>(numSamples - 1);
-        tone[i] = 0.5f * std::sin(phase);
-        phase += 2.f * std::numbers::pi_v<float> * (startHz + (endHz - startHz) * frac) / kHostRate;
+        tone[i] = 0.5f * sine.next(startHz + (endHz - startHz) * frac);
     }
     return tone;
 }
@@ -66,9 +66,10 @@ void configure(Composed& composed, const float ratio, const bool modulated)
 [[nodiscard]] std::vector<float> makeTone(const float hz, const size_t numSamples)
 {
     std::vector<float> tone(numSamples);
-    for (size_t i = 0; i < numSamples; ++i)
+    TestSine sine{kHostRate};
+    for (float& s : tone)
     {
-        tone[i] = 0.5f * std::sin(2.f * std::numbers::pi_v<float> * hz * static_cast<float>(i) / kHostRate);
+        s = 0.5f * sine.next(hz);
     }
     return tone;
 }

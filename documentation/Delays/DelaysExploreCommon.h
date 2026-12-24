@@ -10,13 +10,13 @@
 #include <cmath>
 #include <fstream>
 #include <memory>
-#include <numbers>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "AudioFile/SaveWav.h"
 
+#include "../Common/TestSine.h"
 #include "Analysis/Spectrogram.h"
 #include "Filters/Sinc/sinc_4.h"
 #include "Filters/Sinc/sinc_69_768.h"
@@ -103,7 +103,7 @@ template <typename Tape>
 
     const auto numTiles = static_cast<size_t>(kAliasSweepSeconds * kSampleRate) / kTileSize;
     std::vector<float> out(numTiles * kTileSize);
-    float phase = 0.f;
+    TestSine sine{kSampleRate};
     for (size_t t = 0; t < numTiles; ++t)
     {
         std::array<float, kTileSize> tileOut{};
@@ -116,8 +116,7 @@ template <typename Tape>
             const auto sampleIndex = t * kTileSize + i;
             const float frac = static_cast<float>(sampleIndex) / static_cast<float>(numTiles * kTileSize);
             const float hz = kAliasSweepStartHz + (kAliasSweepEndHz - kAliasSweepStartHz) * frac;
-            tileIn[i] = std::sin(phase);
-            phase += 2.f * std::numbers::pi_v<float> * hz / kSampleRate;
+            tileIn[i] = sine.next(hz);
         }
         tape.feed(tileIn);
     }

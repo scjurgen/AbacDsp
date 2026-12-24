@@ -246,12 +246,11 @@ void writeSlapPower(std::ofstream& out)
 [[nodiscard]] std::vector<float> makeSweep(const float startHz, const float endHz, const size_t numSamples)
 {
     std::vector<float> tone(numSamples);
-    float phase = 0.0f;
+    TestSine sine{kSampleRate};
     for (size_t i = 0; i < numSamples; ++i)
     {
         const float frac = static_cast<float>(i) / static_cast<float>(numSamples - 1);
-        tone[i] = 0.5f * std::sin(phase);
-        phase += 2.0f * std::numbers::pi_v<float> * (startHz + (endHz - startHz) * frac) / kSampleRate;
+        tone[i] = 0.5f * sine.next(startHz + (endHz - startHz) * frac);
     }
     return tone;
 }
