@@ -49,15 +49,15 @@ class UpDownSampler
 
     template <typename... Args>
     explicit UpDownSampler(const size_t maxBlockSize, Args&&... processorArgs)
-        : m_maxBlockSize(std::max<size_t>(maxBlockSize, 1))
+        : m_chunkSize(std::clamp<size_t>(maxBlockSize, 1, kMaxChunk))
         , m_processor(std::forward<Args>(processorArgs)...)
         , m_reblocker([this](const InternalBuffer& in, InternalBuffer& out) { runProcessor(in, out); })
         , m_sinc(std::make_shared<SincFilter>(init_7_128))
         , m_toInternal(m_sinc)
         , m_toHost(m_sinc)
-        , m_internal(m_maxBlockSize * kMaxFactor + kHeadroom)
-        , m_hostChunk(m_maxBlockSize + kHeadroom + kMaxFactor * FixedFrameSize)
-        , m_fifo(m_hostChunk.size() + m_maxBlockSize + kFifoCushion)
+        , m_internal(m_chunkSize * kMaxFactor + kHeadroom)
+        , m_hostChunk(m_chunkSize + kHeadroom + kMaxFactor * FixedFrameSize)
+        , m_fifo(m_hostChunk.size() + m_chunkSize + kFifoCushion)
     {
     }
 
@@ -126,9 +126,9 @@ class UpDownSampler
     {
         assert(source.size() == target.size());
         const auto total = std::min(source.size(), target.size());
-        for (size_t offset = 0; offset < total; offset += m_maxBlockSize)
+        for (size_t offset = 0; offset < total; offset += m_chunkSize)
         {
-            const auto count = std::min(m_maxBlockSize, total - offset);
+            const auto count = std::min(m_chunkSize, total - offset);
             processChunk(source.subspan(offset, count), target.subspan(offset, count));
         }
     }
@@ -171,6 +171,8 @@ class UpDownSampler
     };
 
     static constexpr size_t kHeadroom{4096};
+    /// The level correction's gain grows with the chunk length: it oscillates from about 400 samples on.
+    static constexpr size_t kMaxChunk{64};
     static constexpr size_t kFifoCushion{16};
     /// Forced jumps up beyond this factor restart the converters: their release does not fit the buffers.
     static constexpr float kMaxContinuousJump{4.f};
@@ -283,7 +285,7 @@ class UpDownSampler
         }
     }
 
-    const size_t m_maxBlockSize;
+    const size_t m_chunkSize;
     Processor m_processor;
     FixedSizeProcessor<1, FixedFrameSize, SpanView> m_reblocker;
     std::shared_ptr<SincFilter> m_sinc;

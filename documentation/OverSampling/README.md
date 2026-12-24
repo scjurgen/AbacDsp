@@ -29,9 +29,15 @@ gitignored `generated/`.
 Swept tone. A sine sweep from 50 Hz to 20 kHz at 48 kHz passes through the composition with wow
 (1.5 Hz) and flutter (8 Hz) engaged, at ratios 0.99, 1.0, 0.5 (undersampling), 2.0 and 4.0
 (oversampling). Every panel shows one ridge with modulation sidebands around it and no mirrored or
-aliased ridge. At ratio 0.5 the internal rate is 24 kHz, and the ridge stops at the internal
+aliased ridge. With modulation off, what the converters add more than 1.5 kHz from the ridge is at
+least 90 dB below it. At ratio 0.5 the internal rate is 24 kHz, and the ridge stops at the internal
 Nyquist of 12 kHz instead of reflecting back down: the down-conversion filter removes what the
 lower rate can not carry.
+
+The faint lines parallel to the ridge come from the wrapped delay, which updates its modulation
+every 16 internal samples (see `../Delays/WobbleDelay/README.md`). Their spacing is the internal
+rate divided by 16: 1.5 kHz at ratio 0.5, 3 kHz at 1.0 and 6 kHz at 2.0. The nearest pair is
+about 72 dB below the tone at ratio 0.5 and 83 dB at 1.0.
 
 ![Impulse arrival in host samples against ratio](os_delaytime.png)
 
@@ -59,11 +65,13 @@ continuous across ratio 1.0, since the converters always run, also at exactly 1.
 
 Ratio changes. A steady 1 kHz tone passes through with modulation off, so everything visible is
 the ratio change. Top: the ratio jumps from 0.5 to 2.0 at 2 s. The ridge stays at 1 kHz, but a
-broadband burst, no wider than one analysis window (85 ms), appears at the jump. The delay inside
-is fixed in internal samples, so the jump moves its host-time delay from 500 to 125 samples at
-once, and that step in the signal path is what remains as a burst. Bottom: the ratio moves between
-0.75 and 1.25 as a slow sine, and the ridge stays clean. So a ratio that moves gradually is fine,
-while a step should be glided, which `setRatio()` does by default, see below.
+short broadband burst appears at the jump, its strongest peak between 3 and 20 kHz about 30 dB
+below the tone, and after 0.15 s the output is clean again. The delay inside is fixed in internal
+samples, so the jump moves its host-time delay from 500 to 125 samples at once, and that step in
+the signal path is what remains as a burst. Bottom: the ratio moves between 0.75 and 1.25 as a
+slow sine. The ridge stays in place, and the strongest peak in the same band is at least 85 dB
+below it. So a ratio that moves gradually is fine, while a step should be glided, which
+`setRatio()` does by default, see below.
 
 ![Immediate and glided ratio changes, 16-sample blocks](os_glide.png)
 
@@ -97,7 +105,7 @@ table for all rates is written to `generated/os_glide_metrics.txt`.
 | 1.0 to 0.25 | 6 | 1.01 | 0 |
 | 1.0 to 0.25 | 1.5 | 1.01 | 0 |
 | 1.0 to 0.0625 | sampler glide | 1.01 | 20 |
-| 1.0 to 0.0625 | 6 | 1.01 | 31 |
+| 1.0 to 0.0625 | 6 | 1.01 | 30 |
 | 1.0 to 0.0625 | 1.5 | 1.01 | 0 |
 
 - Upward glides remove the burst at every rate, and slower is cleaner.
@@ -115,3 +123,7 @@ up-stage ratio holds the FIFO at its 16-sample cushion instead: at most 5%, abou
 per second (roughly 35 cents), and exactly zero at a constant ratio, so steady output is
 unchanged. Changes much larger than two octaves at fast rates reach the 5% cap, which is why the
 four octave row still shows underruns.
+
+The sampler works through a host block in chunks of at most 64 samples. The gain of this
+correction grows with the chunk length, and with chunks of a few hundred samples it would not come
+to rest.

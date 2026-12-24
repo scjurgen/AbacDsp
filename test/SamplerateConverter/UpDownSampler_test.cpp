@@ -595,6 +595,29 @@ TEST(UpDownSamplerTest, RepeatedForcedJumpsDoNotOverflow)
     EXPECT_NEAR(pulseArrival(sut), freshPulseArrival(1.f), kArrivalSlack);
 }
 
+// The level control must come to rest after a ratio change, whatever the host block size is.
+TEST(UpDownSamplerTest, RatioChangeSettlesAtLargeBlocks)
+{
+    constexpr size_t kSettle{48000 * 4};
+    constexpr size_t kObserve{48000};
+    constexpr std::array<std::pair<float, float>, 3> kChanges{{{1.f, 1.1f}, {0.5f, 2.f}, {2.f, 1.f}}};
+    for (const size_t blockSize : {size_t{512}, size_t{2048}})
+    {
+        for (const auto& [from, to] : kChanges)
+        {
+            Identity sut(blockSize);
+            sut.setRatio(from, true);
+            runSilent(sut, kWarmup, blockSize);
+            sut.setRatio(to, true);
+            runSilent(sut, kSettle, blockSize);
+            const auto settled = sut.underruns();
+            runSilent(sut, kObserve, blockSize);
+
+            EXPECT_EQ(sut.underruns(), settled) << from << " -> " << to << " at block " << blockSize;
+        }
+    }
+}
+
 TEST(UpDownSamplerTest, ForcedJumpsDownOrUpToAFactorOfFourLeaveNoGap)
 {
     constexpr size_t kSegment{8000};
