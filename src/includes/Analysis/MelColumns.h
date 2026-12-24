@@ -9,6 +9,7 @@
 #include <span>
 #include <vector>
 
+#include "Analysis/FrequencyScale.h"
 #include "Analysis/Spectrogram.h"
 
 namespace AbacDsp
@@ -143,16 +144,6 @@ class MelColumns final : public SpectrogramBase
         size_t count{0};
         size_t weightOffset{0};
     };
-
-    [[nodiscard]] static float hzToMel(const float hz) noexcept
-    {
-        return 2595.f * std::log10(1.f + hz / 700.f);
-    }
-
-    [[nodiscard]] static float melToHz(const float mel) noexcept
-    {
-        return 700.f * (std::pow(10.f, mel / 2595.f) - 1.f);
-    }
 
     void buildFilterbank()
     {

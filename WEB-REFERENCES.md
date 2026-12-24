@@ -100,15 +100,16 @@ Stable, broad, and worth knowing about independently of any one class.
 | --- | --- |
 | [Phase vocoder (JOS)](https://ccrma.stanford.edu/~jos/sasp/Phase_Vocoder.html) | `PhaseVocoderPitchShifter.h`, `StretchedSampleProducer.h` |
 | [Abramowitz and Stegun, Handbook of Mathematical Functions](https://en.wikipedia.org/wiki/Abramowitz_and_Stegun) | `FastTrig.h` |
-| [Short-time Fourier transform (JOS)](https://ccrma.stanford.edu/~jos/sasp/Short_Time_Fourier_Transform.html) | `SpectrogramBase` |
+| [Short-time Fourier transform (JOS)](https://ccrma.stanford.edu/~jos/sasp/Short_Time_Fourier_Transform.html) | `SpectrogramBase`, `OfflineStft.h` |
 | [Mathematics of the DFT (JOS)](https://ccrma.stanford.edu/~jos/mdft/) | `BasicFFT` |
 | [Welch's method](https://en.wikipedia.org/wiki/Welch%27s_method) | `FFTResponse` |
 | [Window function](https://en.wikipedia.org/wiki/Window_function) | `Excitation.h`, `MelColumns.h`, `HarmonicSpectrum.h` |
-| [Hann window (JOS)](https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html) | `HarmonicSpectrum.h` |
+| [Hann window (JOS)](https://ccrma.stanford.edu/~jos/sasp/Hann_Hanning_Raised_Cosine.html) | `HarmonicSpectrum.h`, `OfflineStft.h` |
+| [Harris 1978, doi:10.1109/PROC.1978.10837](https://doi.org/10.1109/PROC.1978.10837) | `documentation/OfflineSpectrogram/` (scalloping loss) |
 | [Grandke 1983, doi:10.1109/TIM.1983.4315077](https://doi.org/10.1109/TIM.1983.4315077) | `HarmonicSpectrum.h` |
 | [Butterworth filter](https://en.wikipedia.org/wiki/Butterworth_filter) | `HarmonicSpectrum.h` (decimation lowpass) |
 | [Bilinear transform](https://en.wikipedia.org/wiki/Bilinear_transform) | `BilinearTransform.h`, `HarmonicSpectrum.h` (theory of the decimation chart) |
-| [Mel scale](https://en.wikipedia.org/wiki/Mel_scale) | `MelSpectroGram`, `MelColumns.h` |
+| [Mel scale](https://en.wikipedia.org/wiki/Mel_scale) | `MelSpectroGram`, `MelColumns.h`, `FrequencyScale.h` |
 | [Constant-Q transform](https://en.wikipedia.org/wiki/Constant-Q_transform) | `OctaveBandAnalyzer.h` |
 | [Hidden-line removal](https://en.wikipedia.org/wiki/Hidden-line_removal) | `FloatingHorizonFFTImage` |
 | [kissfft](https://github.com/mborgerding/kissfft) | `KissFft` |

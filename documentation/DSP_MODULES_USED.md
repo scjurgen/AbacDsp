@@ -15,8 +15,10 @@ Scope: only `documentation/*/*.cpp` (and nested) files that `#include` a
 | Header | Used by | CMake target | Built? |
 |---|---|---|---|
 | Analysis/FftMisc.h | KarplusStrong/KarplusStrongExplore.cpp, Filters/PoleMixing/PoleMixingExplore.cpp, Wavetables/WavetablesExplore.cpp | KarplusStrongExplore, PoleMixingExplore, WavetablesExplore | yes |
+| Analysis/FrequencyScale.h | OfflineSpectrogram/OfflineSpectrogramExplore.cpp | OfflineSpectrogramExplore | yes |
 | Analysis/HarmonicSpectrum.h | HarmonicSpectrum/HarmonicSpectrumExplore.cpp | HarmonicSpectrumExplore | yes |
 | Analysis/MelColumns.h | MelColumns/MelColumnsExplore.cpp | MelColumnsExplore | yes |
+| Analysis/OfflineStft.h | OfflineSpectrogram/OfflineSpectrogramExplore.cpp | OfflineSpectrogramExplore | yes |
 | Analysis/Spectrogram.h | Wavetables/WavetablesExplore.cpp | WavetablesExplore | yes |
 | Analysis/SimpleStats.h | Filters/BandpassImpulses/BpImpulseExplore.cpp, ResoVoiceExplore.cpp | BandpassImpulseExplore, ResoVoiceExplore | yes |
 | Analysis/NoteSegmenter.h | NoteSegmenter/NoteSegmenterExplore.cpp | NoteSegmenterExplore | yes |
@@ -26,6 +28,7 @@ Scope: only `documentation/*/*.cpp` (and nested) files that `#include` a
 | Filters/BiquadResoBP.h | Filters/BandpassImpulses/BpImpulseExplore.cpp, BpParallelPerformance.cpp | BandpassImpulseExplore, BandpassImpulsePerformance | yes |
 | Filters/BiquadResoBPParallelSIMD.h | same two files | same two targets | yes |
 | Filters/BiquadResoBandPassParallel.h | same two files | same two targets | yes |
+| Analysis/WaveformOverview.h | OfflineSpectrogram/OfflineSpectrogramExplore.cpp | OfflineSpectrogramExplore | yes |
 | Analysis/PitchNoteTracker.h | YinPitch/StampedYinExplore.cpp, YinPitch/StampedYinGuitarExplore.cpp | StampedYinExplore, StampedYinGuitarExplore | yes |
 | Analysis/StampedYinPitchDetector.h | YinPitch/StampedYinExplore.cpp, YinPitch/StampedYinGuitarExplore.cpp | StampedYinExplore, StampedYinGuitarExplore | yes |
 | Analysis/YinPitchDetector.h | YinPitch/StampedYinExplore.cpp (noise comparison) | StampedYinExplore | yes |
