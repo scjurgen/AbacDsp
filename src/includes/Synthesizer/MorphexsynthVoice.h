@@ -578,6 +578,29 @@ class MorphexsynthVoice
         m_envFilter.emergencyRelease(releaseTimeMs);
     }
 
+    /// @brief Ends the voice at once and leaves it as a finished release does, so that the next trigger starts from
+    /// zero. The sound breaks off: to steal a voice, take its next samples first (see StealFade).
+    void silence() noexcept
+    {
+        m_envAmplitude.stop();
+        m_envFilter.stop();
+        m_envPitch.stop();
+        m_lastEnvelopeAmplitude = 0.f;
+        m_connectors.filterCutoff.set(CtrlSource::EnvelopeFilter, 0.f);
+        m_connectors.filterCutoff.set(CtrlSource::Lfo, 0.f);
+        m_connectors.filterCutoff.presetFast();
+        m_filter.setCutoffFrequency(Convert::noteToFrequency<float>(m_connectors.filterCutoff.get()));
+        m_connectors.pitchBend.setForced(CtrlSource::Lfo, 0.f);
+        m_filter.reset();
+        m_lowpass.reset();
+        m_tmp.fill(0.f);
+    }
+
+    [[nodiscard]] bool isReleasing() const noexcept
+    {
+        return m_envAmplitude.isReleasing();
+    }
+
     [[nodiscard]] bool isPlaying() const noexcept
     {
         return !m_envAmplitude.isDone();

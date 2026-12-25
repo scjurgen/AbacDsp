@@ -130,6 +130,55 @@ TEST(Envelope, emergencyReleaseJumpsToReleaseSegmentFromAnyState)
     EXPECT_NEAR(env.step(), 0.f, 1e-3f);
 }
 
+TEST(Envelope, stopEndsItAtZeroFromAnyStateAndATriggerStartsFromThere)
+{
+    for (const int steps : {100, 5000})
+    {
+        auto env = makeAdsrEnvelope(kSampleRate);
+        env.trigger();
+        for (int i = 0; i < steps; ++i)
+        {
+            std::ignore = env.step();
+        }
+        env.stop();
+        EXPECT_TRUE(env.isDone());
+        EXPECT_FALSE(env.isReleasing());
+        EXPECT_FLOAT_EQ(env.step(), 0.f);
+        env.trigger();
+        EXPECT_LT(env.step(), 0.01f);
+        EXPECT_FALSE(env.isDone());
+    }
+}
+
+TEST(Envelope, isReleasingOnlyDuringTheRelease)
+{
+    const auto run = [](auto& env, const int steps)
+    {
+        for (int i = 0; i < steps; ++i)
+        {
+            std::ignore = env.step();
+        }
+    };
+    auto env = makeAdsrEnvelope(kSampleRate);
+    EXPECT_FALSE(env.isReleasing()) << "never started";
+    env.trigger();
+    run(env, 20000);
+    EXPECT_FALSE(env.isReleasing()) << "sustain";
+    env.release();
+    run(env, 2000);
+    EXPECT_TRUE(env.isReleasing());
+    run(env, 5000);
+    EXPECT_FALSE(env.isReleasing()) << "run out";
+
+    Envelope<2> withoutSustain(kSampleRate);
+    withoutSustain.setSegment(0, 10.f, 1.f);
+    withoutSustain.setSegment(1, 10.f, 0.f);
+    withoutSustain.noSustain();
+    withoutSustain.trigger();
+    run(withoutSustain, 700);
+    EXPECT_FALSE(withoutSustain.isReleasing()) << "no sustain, so no release";
+}
+
 TEST(Envelope, quickModifyIfSegmentActiveOnlyAffectsTheCurrentSegment)
 {
     auto env = makeAdsrEnvelope(kSampleRate);

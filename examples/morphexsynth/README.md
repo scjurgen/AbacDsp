@@ -42,10 +42,10 @@ slots a script has pointed at that dimension - `SetCtrlSlot` below. There is no 
 X-to-pitch-bend/Y-to-cutoff/Z-to-amplitude wiring baked into the C++ engine the way many
 synths hardcode it; every dimension is patchable to every destination, or to nothing at all.
 
-Voice stealing is oldest-by-age: a free voice is reused first, otherwise the voice assigned
-longest ago is retriggered. There is no voice-freeze and no overflow queue - a note arriving
-with every voice busy always steals immediately, relying on the amplitude envelope's own
-ramp-from-current-gain behavior (not a hard jump) as its declick.
+A free voice is reused first. With every voice busy a note steals the oldest voice in its
+release, or the oldest one held if none is. There is no voice-freeze and no overflow queue: the
+new note starts at once and from zero, like on a free voice, while the old sound fades out
+beside it within 256 samples (5.3 ms, `Synthesizer/StealFade.h`).
 
 ## Scripting
 

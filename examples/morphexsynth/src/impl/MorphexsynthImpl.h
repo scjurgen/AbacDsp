@@ -22,6 +22,7 @@
 #include "Reverbs/ModulationDelayNoFeedback.h"
 #include "SynthHandling/SustainPedalHandler.h"
 #include "Synthesizer/MorphexsynthVoice.h"
+#include "Synthesizer/StealFade.h"
 
 template <size_t BlockSize>
 class MorphexsynthImpl final : public EffectBase
@@ -329,6 +330,8 @@ class MorphexsynthImpl final : public EffectBase
             }
         }
 
+        m_stealFade.play(left.data(), right.data());
+
         m_dcBlocker[0].processBlock(left.data(), BlockSize);
         m_dcBlocker[1].processBlock(right.data(), BlockSize);
 
@@ -344,6 +347,7 @@ class MorphexsynthImpl final : public EffectBase
     }
 
   private:
+    static constexpr size_t kStealFadeSamples{256}; // 5.3 ms at 48 kHz
     static constexpr uint8_t kCcSustainPedal{64};
     static constexpr uint8_t kCcModWheel{1};
     static constexpr uint8_t kCcTimbre{74};
@@ -443,28 +447,42 @@ class MorphexsynthImpl final : public EffectBase
         size_t assignedAt{0};
     };
 
-    // Reuses any silent voice first, else steals the one assigned longest ago (no frozen-voice
-    // exclusion, no overflow queue, per the plan's Phase 0 trim). Envelope<N>::trigger() ramps
-    // from a stolen voice's current gain rather than a hard jump, its only declick for v1.
-    void allocateVoice(const int channel, const int note, const int velocity) noexcept
+    struct VoiceChoice
+    {
+        size_t index{0};
+        bool isStolen{true};
+    };
+
+    // A silent voice, else the one assigned longest ago of those in their release, else of all.
+    [[nodiscard]] VoiceChoice chooseVoice() const noexcept
     {
         size_t target = 0;
-        size_t oldestAssignedAt = m_noteCounter;
         for (size_t i = 0; i < kMaxVoices; ++i)
         {
             if (!m_voices[i].isPlaying())
             {
-                target = i;
-                break;
+                return {i, false};
             }
-            if (m_voiceState[i].assignedAt < oldestAssignedAt)
+            const bool isReleasing = m_voices[i].isReleasing();
+            const bool isOlder = m_voiceState[i].assignedAt < m_voiceState[target].assignedAt;
+            if (isReleasing == m_voices[target].isReleasing() ? isOlder : isReleasing)
             {
-                oldestAssignedAt = m_voiceState[i].assignedAt;
                 target = i;
             }
         }
+        return {target, true};
+    }
 
-        m_voices[target].triggerVoice(note, velocity, m_lastNote);
+    void allocateVoice(const int channel, const int note, const int velocity) noexcept
+    {
+        const auto [target, isStolen] = chooseVoice();
+        auto& voice = m_voices[target];
+        if (isStolen)
+        {
+            m_stealFade.add([&voice](float* left, float* right) { voice.processBlock(left, right, BlockSize); });
+            voice.silence();
+        }
+        voice.triggerVoice(note, velocity, m_lastNote);
         m_voiceState[target] = VoiceState{channel, note, m_noteCounter++};
         m_lastNote = note;
     }
@@ -691,6 +709,7 @@ class MorphexsynthImpl final : public EffectBase
     std::array<AbacDsp::MorphexsynthVoice, kMaxVoices> m_voices;
     std::array<AbacDsp::OnePoleFilter<AbacDsp::OnePoleFilterCharacteristic::HighPass>, 2> m_dcBlocker;
     std::array<VoiceState, kMaxVoices> m_voiceState{};
+    AbacDsp::StealFade<BlockSize, kStealFadeSamples> m_stealFade;
 
     // [channel * kPhaserStagesPerChannel + stage]
     std::array<AbacDsp::Phaser24Smooth, kPhaserTotalStages> m_phaser;

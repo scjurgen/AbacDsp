@@ -450,4 +450,86 @@ TEST_F(MorphexsynthVoiceTest, readingTheOscillatorValuesDoesNotChangeTheOutput)
     EXPECT_EQ(plain, render(true));
 }
 
+TEST_F(MorphexsynthVoiceTest, isReleasingFromTheNoteOffToTheEndOfTheRelease)
+{
+    std::array<float, 480> left{};
+    std::array<float, 480> right{};
+    voice->setEnvelopeRelease(50.f);
+    EXPECT_FALSE(voice->isReleasing());
+    voice->triggerVoice(60, 127, 60);
+    voice->processBlock(left.data(), right.data(), left.size());
+    EXPECT_FALSE(voice->isReleasing());
+    voice->stopVoice();
+    voice->processBlock(left.data(), right.data(), left.size());
+    EXPECT_TRUE(voice->isReleasing());
+    EXPECT_TRUE(voice->isPlaying());
+    for (int block = 0; block < 5; ++block)
+    {
+        voice->processBlock(left.data(), right.data(), left.size());
+    }
+    EXPECT_FALSE(voice->isReleasing());
+    EXPECT_FALSE(voice->isPlaying());
+}
+
+// Both first notes last equally long, so that the oscillators, which a trigger does not reset, are at the same phase.
+TEST_F(MorphexsynthVoiceTest, aNoteAfterSilenceSoundsLikeOneOnAVoiceThatHasEnded)
+{
+    const auto render = [this](const int blocks)
+    {
+        std::array<float, 480> left{};
+        std::array<float, 480> right{};
+        std::vector<float> out;
+        for (int block = 0; block < blocks; ++block)
+        {
+            voice->processBlock(left.data(), right.data(), left.size());
+            out.insert(out.end(), left.begin(), left.end());
+        }
+        return out;
+    };
+    const auto play = [&](const bool silenced)
+    {
+        SetUp();
+        voice->setWaveForm(0, 3);
+        voice->setLevelOscillator(0, 1.f);
+        voice->setFilterType("LP2"); // not LP4, so that the extra lowpass runs too
+        voice->setCutoff(60.f);
+        voice->setResonance(0.4f);
+        voice->setContourF(2.f);
+        voice->setEnvelopeAttack(20.f);
+        voice->setEnvelopeAttackFilter(30.f);
+        voice->setEnvelopeRelease(50.f);
+        voice->triggerVoice(40, 127, 40);
+        (void) render(10);
+        if (!silenced)
+        {
+            voice->stopVoice();
+        }
+        (void) render(100);
+        EXPECT_EQ(voice->isPlaying(), silenced);
+        if (silenced)
+        {
+            voice->silence();
+        }
+        EXPECT_FALSE(voice->isPlaying());
+        voice->triggerVoice(64, 90, 64);
+        return render(20);
+    };
+    const auto afterEnd = play(false);
+    const auto afterSilence = play(true);
+    // a voice that has ended still holds 16 samples of its oscillators, a silenced one starts with zeros
+    constexpr size_t kStart{480};
+    float startDifference = 0.f;
+    float largestDifference = 0.f;
+    float peak = 0.f;
+    for (size_t i = 0; i < afterEnd.size(); ++i)
+    {
+        float& difference = i < kStart ? startDifference : largestDifference;
+        difference = std::max(difference, std::abs(afterEnd[i] - afterSilence[i]));
+        peak = std::max(peak, std::abs(afterEnd[i]));
+    }
+    ASSERT_GT(peak, 0.01f);
+    EXPECT_LT(startDifference, 0.02f * peak);
+    EXPECT_LT(largestDifference, 0.001f * peak);
+}
+
 }

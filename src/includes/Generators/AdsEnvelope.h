@@ -319,8 +319,7 @@ class Envelope
     }
 
     /// @brief Jumps straight to the last segment with a caller-chosen (typically short) release
-    /// time, overriding whatever segment was playing. For voice stealing: a declick that doesn't
-    /// wait for the normal release to reach its turn.
+    /// time, overriding whatever segment was playing.
     void emergencyRelease(const float timeInMilliseconds) noexcept
     {
         m_currentIndex = SegmentCount - 1;
@@ -339,6 +338,14 @@ class Envelope
     void trigger() noexcept
     {
         triggerFrom(m_currentSegment.currentGain());
+    }
+
+    /// @brief Ends at once: gain 0 and done, as after a release that has run out.
+    void stop() noexcept
+    {
+        m_currentSegment.reset(0.f);
+        m_currentIndex = SegmentCount - 1;
+        m_isDone = true;
     }
 
     void release() noexcept
@@ -385,6 +392,12 @@ class Envelope
     [[nodiscard]] bool isDone() const noexcept
     {
         return m_isDone;
+    }
+
+    /// @brief True from the release until it has run out; never for an envelope without a sustain.
+    [[nodiscard]] bool isReleasing() const noexcept
+    {
+        return !m_isDone && !m_oneshot && m_sustainIndex < SegmentCount && m_currentIndex > m_sustainIndex;
     }
 
     [[nodiscard]] size_t currentSegmentIndex() const noexcept

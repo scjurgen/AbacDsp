@@ -4,6 +4,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <limits>
+#include <string_view>
 #include <vector>
 
 #include "Analysis/ZeroCrossings.h"
@@ -81,6 +82,15 @@ class MorphexsynthTest : public ::testing::Test
     static constexpr float kDecayMs{2.f};
     static constexpr float kSustainLevel{1.f};
     static constexpr float kReleaseMs{500.f};
+
+    static constexpr std::string_view kBassScript{
+        "function OnStart()\n"
+        "    SetOscillator(0, { waveform = 3, level = 0.7, pwm = 0.2, pitchFactor = 1.0 })\n"
+        "    SetOscillator(1, { waveform = 2, level = 0.6, pitchFactor = 0.5 })\n"
+        "    SetAmpEnvelope({ attackMs = 2, decayMs = 40, sustainLevel = 0.85, releaseMs = 120 })\n"
+        "    SetFilterEnvelope({ attackMs = 1, decayMs = 90, sustainLevel = 0.2, releaseMs = 150, contour = 2.6 })\n"
+        "    SetFilter({ cutoff = 46, resonance = 0.35, type = \"LP4\" })\n"
+        "end\n"};
 
     Impl impl{kSampleRate};
 
@@ -174,6 +184,20 @@ class MorphexsynthTest : public ::testing::Test
             }
         }
         return sawNonZero;
+    }
+
+    [[nodiscard]] std::vector<float> leftOverNextBlocks(const int count)
+    {
+        std::vector<float> left;
+        for (int b = 0; b < count; ++b)
+        {
+            const auto out = processOneBlock();
+            for (size_t i = 0; i < kBlockSize; ++i)
+            {
+                left.push_back(out(i, 0));
+            }
+        }
+        return left;
     }
 
     [[nodiscard]] float rmsOverNextBlocks(const int count)
@@ -310,6 +334,74 @@ TEST_F(MorphexsynthTest, voiceStealingPicksOldestWhenAllVoicesAreBusy)
         renderBlocks(1);
     }
     expectFiniteOverNextBlocks(20, 16.f);
+}
+
+// The third difference shows a step or a corner far better than the output itself. A steal may not start a note more
+// sharply than a free voice does.
+TEST_F(MorphexsynthTest, voiceStealingMakesNoClick)
+{
+    ASSERT_TRUE(impl.setScript(kBassScript));
+    constexpr std::array<int, 20> notes{36, 40, 43, 47, 48, 52, 55, 59, 60, 64, 67, 71, 38, 41, 45, 50, 53, 57, 62, 65};
+    constexpr std::array<int, 20> velocities{100, 60, 127, 80, 110, 50,  127, 90,  70, 120,
+                                             100, 64, 127, 40, 100, 127, 60,  110, 90, 127};
+    const auto sharpestCorner = [](const std::vector<float>& x, const size_t from, const size_t to)
+    {
+        float largest = 0.f;
+        for (size_t i = from; i < to; ++i)
+        {
+            largest = std::max(largest, std::abs(x[i] - 3.f * x[i - 1] + 3.f * x[i - 2] - x[i - 3]));
+        }
+        return largest;
+    };
+    auto out = leftOverNextBlocks(800);
+    float softestStartOnFreeVoice = std::numeric_limits<float>::max();
+    for (size_t i = 0; i < notes.size(); ++i)
+    {
+        const size_t at = out.size();
+        const auto on = noteOn(kChannel, notes[i], velocities[i]);
+        impl.processMidi(on.data());
+        const auto next = leftOverNextBlocks(800);
+        out.insert(out.end(), next.begin(), next.end());
+        const float start = sharpestCorner(out, at, at + 40);
+        if (i < Impl::kMaxVoices)
+        {
+            softestStartOnFreeVoice = std::min(softestStartOnFreeVoice, start);
+        }
+        else
+        {
+            EXPECT_LT(start, softestStartOnFreeVoice) << "note " << i;
+        }
+    }
+}
+
+TEST_F(MorphexsynthTest, aNoteInItsReleaseIsStolenBeforeAHeldOne)
+{
+    const auto play = [this](const int note)
+    {
+        const auto on = noteOn(kChannel, note, kVelocity);
+        impl.processMidi(on.data());
+    };
+    const auto release = [this](const int note)
+    {
+        const auto off = noteOff(kChannel, note);
+        impl.processMidi(off.data());
+    };
+    play(45); // the oldest, held
+    for (int i = 0; i < 11; ++i)
+    {
+        play(60 + i);
+    }
+    renderBlocks(100);
+    release(65);
+    renderBlocks(100);
+    play(90);
+    for (int i = 0; i < 11; ++i)
+    {
+        release(60 + i);
+    }
+    release(90);
+    renderPastRelease();
+    EXPECT_GT(rmsOverNextBlocks(1000), 1e-2f) << "the held note still sounds";
 }
 
 TEST_F(MorphexsynthTest, noteOffSilencesTheVoiceEventually)
